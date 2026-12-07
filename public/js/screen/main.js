@@ -21,6 +21,7 @@ import { Presenter } from './presenter.js';
 import { GuestKeys } from './guest-keys.js';
 import { TouchPads, isTouchDevice } from './touch.js';
 import { ScreenNav } from './nav.js';
+import { takeHandoff, sendPhonesTo } from '../net/play-handoff.js';
 
 const params = new URLSearchParams(location.search);
 
@@ -69,7 +70,16 @@ const unlockOnce = () => { presenter?.unlockAudio(); };
 window.addEventListener('pointerdown', unlockOnce, { once: true });
 window.addEventListener('keydown', unlockOnce, { once: true });
 
+// Opened from House Tandem Games (play.housetandem.com) with its phones: the room on the
+// phone-pad relay is in the fragment. Start the two-player lobby, then send the first two
+// phones to players A and B (play-handoff.js, a copy of the controller lab's play/site/handoff.js).
+const handed = takeHandoff();
+
 function boot() {
+  if (handed && !location.search) {
+    history.replaceState(null, '', '?host=couch');
+    return startHost('couch', handed);
+  }
   const join = params.get('join');
   if (join) return startGuest(join);
   if (params.has('host')) {
@@ -161,8 +171,11 @@ function joinFromMenu(code) {
 
 // ---------------- host ----------------
 
-/** @param {import('../core/modes.js').Mode} mode */
-async function startHost(mode) {
+/**
+ * @param {import('../core/modes.js').Mode} mode
+ * @param {import('../net/play-handoff.js').HubRoom|null} [hubRoom] the games hub's room, when it opened this page
+ */
+async function startHost(mode, hubRoom = null) {
   $('title').hidden = true;
   role = 'host';
   document.documentElement.dataset.role = 'host';
@@ -174,7 +187,16 @@ async function startHost(mode) {
     onScreenJoined: (id) => g.onScreenJoined(id),
     onScreenLeft: (id) => g.onScreenLeft(id),
     onScreenMsg: () => {},
-    onState: (s) => { $('net').textContent = s === 'open' ? '' : s === 'connecting' ? 'Connecting to the room…' : 'Reconnecting…'; if (s === 'open') g?.refreshLinks(); },
+    onState: (s) => {
+      $('net').textContent = s === 'open' ? '' : s === 'connecting' ? 'Connecting to the room…' : 'Reconnecting…';
+      if (s !== 'open') return;
+      const links = g?.refreshLinks();
+      if (hubRoom && links) {
+        const from = hubRoom;
+        hubRoom = null;
+        links.then(() => sendPhonesTo(from, (order) => [g.players.A.link, g.players.B.link][order] || null));
+      }
+    },
   }, { relayBase: params.get('relay') || undefined });
 
   presenter = new Presenter({
@@ -187,7 +209,9 @@ async function startHost(mode) {
   presenter.sceneReady.then((ok) => { g.sceneLands = !!ok; });
   game = g;
   /** @type {any} */ (window).__game = g;
-  await presenter.unlockAudio();
+  // From the games hub nobody touches the TV (everyone holds a phone): open the room now;
+  // the first tap or key still unlocks audio (unlockOnce).
+  if (hubRoom) presenter.unlockAudio(); else await presenter.unlockAudio();
   room.open();
   presenter.event({ k: 'cast', cast: { A: g.players.A.goose, B: g.players.B.goose } });
   presenter.event({ k: 'camera', mode: 'intro' });
