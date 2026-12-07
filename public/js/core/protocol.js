@@ -5,22 +5,27 @@
 // Pure: runs in the browser, node tests and the relay Worker.
 //
 // Relay roles: `host` (the screen that runs the saw), `screen` (a second
-// home's screen), `pad-1`..`pad-4` (phones). Phones pair with a per-seat
-// secret the host registers; screens join with the room code.
+// home's screen), `pad-1`..`pad-4` (phones; N is the player's number). A phone
+// connects with its player's secret, which the host registers; screens join
+// with the room code.
+//
+// Names kept as they are on the wire and in the playtest log: the field
+// `seat` (the player's number in relay messages, the player's id in game
+// events) and the messages `seat` and `pair`.
 // ============================================================
 
-export const MAX_SEATS = 4;
+export const MAX_PLAYERS = 4;
 /** Room code alphabet: no 0/O, 1/I (matches the kit's uf-keypad default set). */
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 5;
 export const CODE_PREFIX = 'TIMB-';
 
-/** Seat colors and labels: A is screen-left, B screen-right. */
-export const SEATS = Object.freeze([
-  { seat: 1, id: 'A', color: '#e8743b', label: 'Left handle' },
-  { seat: 2, id: 'B', color: '#3b9be8', label: 'Right handle' },
-  { seat: 3, id: 'C', color: '#8fd14f', label: 'Third goose' },
-  { seat: 4, id: 'D', color: '#d14fb4', label: 'Fourth goose' },
+/** Player colors and labels: A is screen-left, B screen-right. */
+export const PLAYERS = Object.freeze([
+  { number: 1, id: 'A', color: '#e8743b', label: 'Left handle' },
+  { number: 2, id: 'B', color: '#3b9be8', label: 'Right handle' },
+  { number: 3, id: 'C', color: '#8fd14f', label: 'Third goose' },
+  { number: 4, id: 'D', color: '#d14fb4', label: 'Fourth goose' },
 ]);
 
 export const PHONE_MODES = Object.freeze([
@@ -72,24 +77,24 @@ export function parseRole(role) {
 }
 
 /** @param {string} role */
-export function seatOfRole(role) {
+export function playerNumberOfRole(role) {
   const m = /^pad-([1-4])$/.exec(role);
   return m ? Number(m[1]) : 0;
 }
 
 /**
- * The phone's pairing link fragment: #CODE.SEAT.SECRET
- * @param {string} code @param {number} seat @param {string} secret
+ * The phone link's fragment: #CODE.PLAYER.SECRET (PLAYER is the player's number)
+ * @param {string} code @param {number} playerNumber @param {string} secret
  */
-export function pairFragment(code, seat, secret) {
-  return `#${code}.${seat}.${secret}`;
+export function phoneLinkFragment(code, playerNumber, secret) {
+  return `#${code}.${playerNumber}.${secret}`;
 }
 
-/** @param {string} hash @returns {{code:string, seat:number, secret:string}|null} */
-export function parsePairFragment(hash) {
+/** @param {string} hash @returns {{code:string, playerNumber:number, secret:string}|null} */
+export function parsePhoneLinkFragment(hash) {
   const m = /^#?([A-Z0-9]{5})\.([1-4])\.([0-9a-f]{32})$/.exec(hash || '');
   if (!m || !isValidCode(m[1])) return null;
-  return { code: m[1], seat: Number(m[2]), secret: m[3] };
+  return { code: m[1], playerNumber: Number(m[2]), secret: m[3] };
 }
 
 // ---------- binary sample frames (phone → host) ----------

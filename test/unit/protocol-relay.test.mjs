@@ -11,10 +11,10 @@ test('codes: make, validate, normalize', () => {
   assert.equal(P.normalizeCode('TIMB-O0I1Z'), null);
 });
 
-test('pair fragment round-trip', () => {
+test('phone link fragment round-trip', () => {
   const s = P.makeSecret();
-  assert.deepEqual(P.parsePairFragment(P.pairFragment('ABCDE', 2, s)), { code: 'ABCDE', seat: 2, secret: s });
-  assert.equal(P.parsePairFragment('#ABCDE.5.' + s), null);
+  assert.deepEqual(P.parsePhoneLinkFragment(P.phoneLinkFragment('ABCDE', 2, s)), { code: 'ABCDE', playerNumber: 2, secret: s });
+  assert.equal(P.parsePhoneLinkFragment('#ABCDE.5.' + s), null);
 });
 
 test('sample frames round-trip within quantization', () => {
@@ -33,7 +33,7 @@ test('sample frames round-trip within quantization', () => {
     assert.ok(Math.abs(d.samples[i].roll - samples[i].roll) < 1e-3);
     assert.equal(d.samples[i].flags, samples[i].flags);
   }
-  // Relay prefixes a seat byte; decode at offset 1.
+  // Relay prefixes the player's number; decode at offset 1.
   const relayed = new Uint8Array(buf.length + 1); relayed[0] = 2; relayed.set(buf, 1);
   assert.equal(P.decodeSamples(relayed, 1).samples[1].p, -1);
   assert.equal(P.decodeSamples(new Uint8Array([1, 2, 3])), null);

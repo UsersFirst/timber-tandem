@@ -48,7 +48,7 @@ export class SpikeStore {
   /** @param {any} entry */
   push(entry) { this.pending.push(entry); this.count++; }
 
-  /** Write what's pending, plus the latest header (seats, scores, constants). @param {any} header */
+  /** Write what's pending, plus the latest header (players, scores, constants). @param {any} header */
   async flush(header) {
     const db = await this.db;
     if (!db || (!this.pending.length && this.started)) return;

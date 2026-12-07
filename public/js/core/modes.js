@@ -4,7 +4,7 @@
 // ============================================================
 // solo:   you on the left handle, Grandma on the right (one phone or keys)
 // couch:  two players, one screen, two phones
-// online: two homes, one saw; this screen hosts, the other home has seat B
+// online: two homes, one saw; this screen hosts, the other home has player B
 // The same menu goes to the TV and every phone, so a game can be run
 // entirely from a phone.
 // ============================================================
@@ -68,13 +68,13 @@ const HOST_ONLY = new Set(['title', 'mode-solo', 'mode-couch', 'mode-online', 's
 export function hostOnly(id) { return HOST_ONLY.has(id); }
 
 /** The menu for a phone in the other home. @param {MenuItem[]} items */
-export function remoteMenu(items) { return items.filter((i) => !HOST_ONLY.has(i.id)); }
+export function otherHomeMenu(items) { return items.filter((i) => !HOST_ONLY.has(i.id)); }
 
 /**
- * Does moving between these modes change who owns seat B's phone link? A
- * phone paired for one home must not carry over to the other.
+ * Does moving between these modes change who owns player B's phone link? A
+ * phone connected for one home must not carry over to the other.
  * @param {Mode} from @param {Mode} to
  */
-export function seatBChangesHome(from, to) {
+export function playerBChangesHome(from, to) {
   return (from === 'online') !== (to === 'online');
 }

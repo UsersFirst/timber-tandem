@@ -3,7 +3,7 @@
 // guest-keys — the other home's keyboard as the right-hand saw handle
 // ============================================================
 // Online duo without phones (two laptops): the guest screen joins the room
-// as seat B's pad with the pairing link the host sent it, exactly as a phone
+// as player B's pad with the phone link the host sent it, exactly as a phone
 // would, and streams hold-to-pull samples (the phone's touch path) stamped on
 // the host clock. J pulls, K chops, O/P steer.
 // A phone that scans the same link later takes the handle: the relay closes
@@ -12,7 +12,7 @@
 
 import { RelayClient } from '../net/relay-client.js';
 import { HoldPull } from '../core/input-buffer.js';
-import { encodeSamples, parsePairFragment, FLAG_VALID, FLAG_HELD } from '../core/protocol.js';
+import { encodeSamples, parsePhoneLinkFragment, FLAG_VALID, FLAG_HELD } from '../core/protocol.js';
 
 export class GuestKeys {
   /**
@@ -20,7 +20,7 @@ export class GuestKeys {
    */
   constructor(o) {
     this.o = o;
-    this.pair = parsePairFragment('#' + (o.link.split('#')[1] || ''));
+    this.link = parsePhoneLinkFragment('#' + (o.link.split('#')[1] || ''));
     this.hold = new HoldPull();
     this.keys = { pull: false, left: false, right: false };
     this.mode = 'lobby';
@@ -37,11 +37,11 @@ export class GuestKeys {
   }
 
   start() {
-    if (!this.pair || this.active) return false;
+    if (!this.link || this.active) return false;
     this.active = true;
-    const p = this.pair;
+    const p = this.link;
     this.relay = new RelayClient({
-      code: p.code, role: 'pad-' + p.seat, key: p.secret, base: this.o.base,
+      code: p.code, role: 'pad-' + p.playerNumber, key: p.secret, base: this.o.base,
       onState: (s, info) => {
         if (s === 'open') { this.helloSent = false; this.o.onState?.('on'); }
         if (s === 'refused') {

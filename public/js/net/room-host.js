@@ -2,23 +2,23 @@
 // ============================================================
 // room-host — the hosting screen's side of the room
 // ============================================================
-// Opens (or resumes) a room, registers phone pairing secrets per seat,
+// Opens (or resumes) a room, registers each player's phone link secret,
 // answers clock pings at once, decodes phone sample frames, and forwards
 // everything else to the game. Guest screens (a second home) join the same
 // room; the host is the one copy of the saw (Tandemonium's captain model).
 // ============================================================
 
 import { RelayClient } from './relay-client.js';
-import { makeCode, makeSecret, sha256hex, pairFragment, decodeSamples } from '../core/protocol.js';
+import { makeCode, makeSecret, sha256hex, phoneLinkFragment, decodeSamples } from '../core/protocol.js';
 
 const STORE = 'timber.host.v1';
 
 /**
  * @typedef {object} HostHandlers
- * @property {(seat:number, samples: import('../core/protocol.js').StrokeSample[], arrivedAt:number) => void} onSamples
- * @property {(seat:number, msg:any) => void} onPadMsg
- * @property {(seat:number) => void} onPadJoined
- * @property {(seat:number) => void} onPadLeft
+ * @property {(playerNumber:number, samples: import('../core/protocol.js').StrokeSample[], arrivedAt:number) => void} onSamples
+ * @property {(playerNumber:number, msg:any) => void} onPadMsg
+ * @property {(playerNumber:number) => void} onPadJoined
+ * @property {(playerNumber:number) => void} onPadLeft
  * @property {(id:string) => void} onScreenJoined
  * @property {(id:string) => void} onScreenLeft
  * @property {(id:string, msg:any) => void} onScreenMsg
@@ -30,7 +30,7 @@ export class RoomHost {
   constructor(h, opts = {}) {
     this.h = h;
     this.base = opts.relayBase;
-    /** @type {Map<number, string>} seat → secret */
+    /** @type {Map<number, string>} player number → secret */
     this.secrets = new Map();
     this.code = '';
     this.key = '';
@@ -62,7 +62,7 @@ export class RoomHost {
       onState: (s) => {
         this.h.onState?.(s);
         if (s === 'open') {
-          for (const [seat, sec] of this.secrets) this._allow(seat, sec);
+          for (const [playerNumber, sec] of this.secrets) this._allow(playerNumber, sec);
           // The invite may have been set before the socket opened (or across a reconnect).
           if (this.invite !== undefined) this.relay?.send({ t: 'invite', open: this.invite });
         }
@@ -82,29 +82,29 @@ export class RoomHost {
   }
 
   /**
-   * The phone link for a seat (a new secret each call drops the old phone).
-   * @param {number} seat @param {{newLink?: boolean, query?: string}} [o]
+   * The phone link for a player (a new secret each call drops the old phone).
+   * @param {number} playerNumber @param {{newLink?: boolean, query?: string}} [o]
    */
-  async phoneLink(seat, o = {}) {
-    let sec = this.secrets.get(seat);
+  async phoneLink(playerNumber, o = {}) {
+    let sec = this.secrets.get(playerNumber);
     if (!sec || o.newLink) {
       sec = makeSecret();
-      this.secrets.set(seat, sec);
+      this.secrets.set(playerNumber, sec);
       this._save();
     }
-    await this._allow(seat, sec);
+    await this._allow(playerNumber, sec);
     const q = o.query ? '?' + o.query : '';
     // Relative to this page, so a preview in a subfolder links its own phone page.
-    return new URL(`phone/${q}`, location.href).href + pairFragment(this.code, seat, sec);
+    return new URL(`phone/${q}`, location.href).href + phoneLinkFragment(this.code, playerNumber, sec);
   }
 
-  async _allow(seat, sec) {
-    this.relay?.send({ t: 'allow', seat, hash: await sha256hex(sec) });
+  async _allow(playerNumber, sec) {
+    this.relay?.send({ t: 'allow', seat: playerNumber, hash: await sha256hex(sec) });
   }
 
-  /** @param {number|null} seat @param {any} msg */
-  toPad(seat, msg) {
-    this.relay?.send(seat ? { t: 'to-pad', seat, msg } : { t: 'to-pad', msg });
+  /** @param {number|null} playerNumber @param {any} msg */
+  toPad(playerNumber, msg) {
+    this.relay?.send(playerNumber ? { t: 'to-pad', seat: playerNumber, msg } : { t: 'to-pad', msg });
   }
 
   /** @param {any} msg @param {string} [id] */
@@ -137,8 +137,8 @@ export class RoomHost {
 
   /** @param {Uint8Array} b */
   _binary(b) {
-    const seat = b[0];
+    const playerNumber = b[0];
     const d = decodeSamples(b, 1);
-    if (d) this.h.onSamples(seat, d.samples, performance.now());
+    if (d) this.h.onSamples(playerNumber, d.samples, performance.now());
   }
 }

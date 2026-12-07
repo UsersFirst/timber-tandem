@@ -6,7 +6,7 @@
 // Pure. Keyboard and touch steering is otherwise free, so each tree pulls the
 // steering toward one side, and the pull eases to a new strength (sometimes
 // the other side) every few seconds. The steering that counts is the
-// player's input plus the pull. The phone remote has no pull: holding a twist
+// player's input plus the pull. The phone controller has no pull: holding a twist
 // in your fist while you saw is already the hard way to steer.
 // ============================================================
 
@@ -64,7 +64,7 @@ export class TreePull {
 }
 
 /**
- * The roll a keyboard or touch seat steers with: its input plus the pull.
+ * The roll a keyboard or touch player steers with: its input plus the pull.
  * @param {number} input -1..1 (keys: -1, 0 or +1; touch: the thumb on the steer pad)
  * @param {number} pull the tree's pull, -1..1
  */

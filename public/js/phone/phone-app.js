@@ -2,10 +2,10 @@
 // ============================================================
 // phone-app — the phone as a saw handle and a hatchet
 // ============================================================
-// Joins the room as pad-N with the secret from the QR link (#CODE.SEAT.SECRET),
+// Joins the room as pad-N with the secret from the QR link (#CODE.PLAYER.SECRET),
 // syncs its clock to the host, tracks strokes and chops on the phone, and
 // streams timestamped samples. The phone's screen isn't watched while it's a
-// tool (PLAN §1, lesson 1): the TV teaches; the phone only shows a big seat
+// tool (PLAN §1, lesson 1): the TV teaches; the phone only shows a big player
 // color and one line of text, plus the touch pad when there's no motion.
 // ============================================================
 
@@ -14,7 +14,7 @@ import { ClockSync } from '../core/clock-sync.js';
 import { StrokeTracker, defaultProfile, tempoOf } from '../core/stroke-tracker.js';
 import { HatchetDetector, CHOP } from '../core/hatchet.js';
 import { HoldPull } from '../core/input-buffer.js';
-import { encodeSamples, parsePairFragment, FLAG_VALID, FLAG_HELD } from '../core/protocol.js';
+import { encodeSamples, parsePhoneLinkFragment, FLAG_VALID, FLAG_HELD } from '../core/protocol.js';
 import { restGravity, pullDirection, strokeAxis, rollSignFrom, chopPeak } from '../core/calibration.js';
 import { motionSupport, inAppBrowser, requestMotion, startMotion, keepAwake, buzz } from './motion.js';
 import { SimSawyer } from './sim.js';
@@ -26,7 +26,7 @@ const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 const ui = {
   root: document.documentElement,
-  seat: $('seat'),
+  player: $('player'),
   line: $('line'),
   sub: $('sub'),
   start: /** @type {HTMLButtonElement} */ ($('start')),
@@ -37,9 +37,9 @@ const ui = {
   pause: /** @type {HTMLButtonElement} */ ($('pause')),
 };
 
-const pair = parsePairFragment(location.hash);
+const link = parsePhoneLinkFragment(location.hash);
 const app = {
-  seat: pair?.seat ?? 0,
+  playerNumber: link?.playerNumber ?? 0,
   mode: 'lobby',
   /** @type {any} */
   modeInfo: {},
@@ -75,7 +75,7 @@ const app = {
   menu: [],
 };
 
-if (!pair) {
+if (!link) {
   setScreen('Scan the code on the TV', 'This page needs the link from the QR code.');
   ui.start.hidden = true;
 } else {
@@ -85,9 +85,9 @@ if (!pair) {
 
 function connect() {
   const relay = new RelayClient({
-    code: pair.code,
-    role: 'pad-' + pair.seat,
-    key: pair.secret,
+    code: link.code,
+    role: 'pad-' + link.playerNumber,
+    key: link.secret,
     base: params.get('relay') || undefined,
     onState: (s, info) => {
       if (s === 'open') ui.status.textContent = 'Connected';
@@ -132,8 +132,8 @@ function onHostMessage(m) {
       app.clock.add(m.c0, m.h, performance.now(), m.hb);
       break;
     case 'seat':
-      ui.root.style.setProperty('--seat', m.color || '#e8743b');
-      ui.seat.textContent = m.label || '';
+      ui.root.style.setProperty('--player', m.color || '#e8743b');
+      ui.player.textContent = m.label || '';
       break;
     case 'mode':
       setMode(m.mode, m);
@@ -147,7 +147,7 @@ function onHostMessage(m) {
       buzz([30, 40, 30]);
       break;
     case 'turn':
-      if (m.seat === app.seat) { buzz(25); app.sim?.myTurn(); }
+      if (m.seat === app.playerNumber) { buzz(25); app.sim?.myTurn(); }
       break;
     case 'cue':
       cue(m.kind);
@@ -219,7 +219,7 @@ ui.start.addEventListener('click', async () => {
 ui.touchBtn.addEventListener('click', () => startTouch('Saw by touch:'));
 
 function startSim() {
-  app.sim = new SimSawyer(params.get('sim') || 'good', params, app.seat);
+  app.sim = new SimSawyer(params.get('sim') || 'good', params, app.playerNumber);
   app.sim.toHost = (t) => app.clock.toHost(t);
   app.sim.start(onMotion);
   app.input = 'motion';
@@ -514,7 +514,7 @@ function cue(kind) {
   if (pattern) buzz(pattern);
 }
 
-const PROFILE_KEY = pair ? `timber.profile.${pair.code}.${pair.seat}` : '';
+const PROFILE_KEY = link ? `timber.profile.${link.code}.${link.playerNumber}` : '';
 
 /** Keep this phone's calibration if the page reloads (iOS drops background tabs). */
 function saveProfile() {

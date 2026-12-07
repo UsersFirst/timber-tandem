@@ -2,7 +2,7 @@
 // ============================================================
 // hud — everything drawn over the 3D scene (PLAN §4.8)
 // ============================================================
-// The blade widget: A's handle on the left, B's on the right, in their seat
+// The blade widget: A's handle on the left, B's on the right, in their player
 // colors; the blade slides with s and bows with e; the green and red lines
 // are drawn on it; the blamed handle glows. Under it: the two-lane beat strip
 // (A lands pulled on odd beats, B on even), the cut-depth bar, the steering
@@ -11,10 +11,10 @@
 // ============================================================
 
 import { SAW, targetS } from '../core/saw-model.js';
-import { SEATS, CODE_PREFIX } from '../core/protocol.js';
+import { PLAYERS, CODE_PREFIX } from '../core/protocol.js';
 import { MAX_FALL_DEG, PRIVY_DEG } from '../core/tree.js';
 
-const COLOR = { A: SEATS[0].color, B: SEATS[1].color };
+const COLOR = { A: PLAYERS[0].color, B: PLAYERS[1].color };
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 export class Hud {
@@ -28,19 +28,19 @@ export class Hud {
     this.calibHands = /** @type {HTMLCanvasElement} */ ($('calib-hands'));
     this.bctx = /** @type {CanvasRenderingContext2D} */ (this.blade.getContext('2d'));
     this.sctx = /** @type {CanvasRenderingContext2D} */ (this.beat.getContext('2d'));
-    /** @type {{seat:'A'|'B', at:number}[]} */
+    /** @type {{player:'A'|'B', at:number}[]} */
     this.revs = [];
     this.flash = { A: 0, B: 0, bite: 0, tantrum: 0 };
     this.lastLobby = '';
     this.lastCalib = '';
     this.toastTimer = 0;
-    /** A guest screen's own phone link for seat B. */
+    /** A guest screen's own phone link for player B. */
     this.guestLink = '';
-    /** A guest screen's keyboard on seat B: 'off' | 'on' | 'taken' (a phone took it). */
+    /** A guest screen's keyboard for player B: 'off' | 'on' | 'taken' (a phone took it). */
     this.guestKeys = 'off';
     /** A guest screen's room code. */
     this.guestCode = '';
-    /** Goose names by seat, from the view. */
+    /** Goose names by player, from the view. */
     this.names = { A: 'Sir Winston', B: 'Lady Victoria' };
     this._lastPhase = '';
     this.captionTimer = 0;
@@ -59,7 +59,7 @@ export class Hud {
         // Only the pull end (the hand reaching the belly) marks the strip: in
         // perfect alternation A's pull end and B's forward end coincide, and
         // drawing both would read as "you both pulled at once".
-        if (ev.end === 1) { this.revs.push({ seat: ev.seat, at: ev.at }); if (this.revs.length > 40) this.revs.shift(); }
+        if (ev.end === 1) { this.revs.push({ player: ev.seat, at: ev.at }); if (this.revs.length > 40) this.revs.shift(); }
         break;
       case 'turn': {
         const name = this.names[ev.seat] || ev.seat;
@@ -182,7 +182,7 @@ export class Hud {
   /** @param {any} v the view @param {number} nowH host-clock now @param {number} dtMs */
   frame(v, nowH, dtMs) {
     if (!v || !v.phase) return;
-    for (const s of v.seats || []) this.names[s.id] = s.name;
+    for (const s of v.players || []) this.names[s.id] = s.name;
     $('safety').hidden = v.phase !== 'safety';
     /** @type {any} */ ($('safety-ok')).hidden = this.role !== 'host';
     const playing = v.phase === 'notch' || v.phase === 'saw' || v.phase === 'notch-done';
@@ -211,7 +211,7 @@ export class Hud {
     $('streak').textContent = v.streak > 2 ? `${v.streak} clean strokes in a row` : '';
     /** @type {HTMLElement} */ ($('cut-fill')).style.height = Math.round((v.phase === 'notch' || v.phase === 'notch-done' ? v.notchFrac : v.cutFrac) * 100) + '%';
     $('cut-label').textContent = v.phase === 'notch' ? `notch ${Math.round(v.notchFrac * 100)}%` : `${v.bites}/${v.bitesNeeded}`;
-    $('turn').textContent = v.phase === 'notch' && v.litFace ? `${v.seats.find((s) => s.id === v.litFace)?.name}’s turn` : '';
+    $('turn').textContent = v.phase === 'notch' && v.litFace ? `${v.players.find((s) => s.id === v.litFace)?.name}’s turn` : '';
     /** @type {HTMLElement} */ ($('turn')).style.color = v.litFace ? COLOR[v.litFace] : '';
 
     for (const k of /** @type {const} */ (['A', 'B', 'bite', 'tantrum'])) this.flash[k] = Math.max(0, this.flash[k] - dtMs / 450);
@@ -416,7 +416,7 @@ export class Hud {
       g.globalAlpha = lit ? pulse : 1;
       g.fill();
       g.globalAlpha = 1;
-      const full = v.seats?.find((s) => s.id === id)?.name || id;
+      const full = v.players?.find((s) => s.id === id)?.name || id;
       const narrow = W < 520 * k; // a phone's top strip
       const name = narrow ? full.replace(/^(Sir|Lady) /, '') : full;
       g.font = `700 ${15 * k}px system-ui, sans-serif`;
@@ -484,7 +484,7 @@ export class Hud {
       const x = nowX + (r.at - nowH) * pxPerMs;
       if (x < gutter || x > W) continue;
       g.fillStyle = '#fff';
-      g.fillRect(x - 1.5 * k, lane[r.seat] - rad - 4 * k, 3 * k, rad * 2 + 8 * k);
+      g.fillRect(x - 1.5 * k, lane[r.player] - rad - 4 * k, 3 * k, rad * 2 + 8 * k);
     }
     g.restore();
     g.fillStyle = 'rgba(255,255,255,.85)';
@@ -546,7 +546,7 @@ export class Hud {
     g.closePath(); g.fill();
     // The tree.
     g.fillStyle = '#8a5a2b'; g.beginPath(); g.arc(cx, cy, 6 * k, 0, Math.PI * 2); g.fill();
-    // Keyboard seats fight the tree's pull (docs/TOUCH-SOLO.md §4a): show which way it pulls.
+    // Keyboard players fight the tree's pull (docs/TOUCH-SOLO.md §4a): show which way it pulls.
     if (v.pullOn && Math.abs(v.pull || 0) > 0.02) {
       g.font = `800 ${10 * k}px system-ui, sans-serif`;
       g.fillStyle = '#ff9a6a';
@@ -574,7 +574,7 @@ export class Hud {
     $('lobby-title').textContent = head[0];
     $('lobby-sub').textContent = head[1];
     const keysLine = (id) => (id === 'A' ? 'Hold <b>F</b> to pull · <b>D</b> chops · <b>Q</b>/<b>W</b> steer' : 'Hold <b>J</b> to pull · <b>K</b> chops · <b>O</b>/<b>P</b> steer');
-    const cards = l.seats.map((s) => {
+    const cards = l.players.map((s) => {
       const color = COLOR[s.id];
       const mine = host ? !(mode === 'online' && s.id === 'B') : s.id === 'B';
       let body = '';
@@ -582,7 +582,7 @@ export class Hud {
       /** @type {'open'|'joined'|'ready'} */
       let state = s.state === 'ready' ? 'ready' : s.state === 'joined' ? 'joined' : 'open';
       let status = '';
-      // Online with no other home connected: the code comes first, whatever the seat says.
+      // Online with no other home connected: the code comes first, whatever the player's state.
       const needCode = host && mode === 'online' && s.id === 'B' && !l.guests.length;
       if (needCode) {
         state = 'open';
@@ -624,14 +624,14 @@ export class Hud {
         foot += `<uf-button data-action="grandma" data-arg="on" label="Saw with Grandma instead" variant="primary" size="sm"></uf-button>`;
       }
       const badge = !mine && (mode === 'online' || !host) ? 'OTHER HOME' : '';
-      // The seat itself is the lab's <uf-seat> (hint is HTML: escaped once for
-      // the attribute, once for the hint); what pairing needs sits under it.
-      return `<section class="handle${state === 'ready' ? ' ready' : ''}" style="--seat:${color}">
+      // The player's card is the lab's <uf-seat> (hint is HTML: escaped once for
+      // the attribute, once for the hint); what connecting needs sits under it.
+      return `<section class="handle${state === 'ready' ? ' ready' : ''}" style="--player:${color}">
         <uf-seat seat="${s.id === 'A' ? 'Left handle' : 'Right handle'}" who="${esc(s.name)}" hint="${esc(esc(status))}" state="${state}" tone="${s.id === 'A' ? 'team-a' : 'team-b'}" badge="${badge}"></uf-seat>
-        <div class="handle-body">${body}</div>${foot ? `<div class="seat-opts">${foot}</div>` : ''}
+        <div class="handle-body">${body}</div>${foot ? `<div class="player-opts">${foot}</div>` : ''}
       </section>`;
     }).join('');
-    $('lobby-seats').innerHTML = cards;
+    $('lobby-players').innerHTML = cards;
     $('lobby-invite').innerHTML = '';
     const start = /** @type {any} */ ($('start-btn'));
     if (start) { start.disabled = !l.canStart; start.hidden = !host; }
@@ -653,11 +653,11 @@ export class Hud {
     $('calib-title').textContent = c.title;
     $('calib-text').textContent = c.text;
     document.documentElement.dataset.calib = c.step;
-    $('calib-seats').innerHTML = c.seats.map((s) => {
+    $('calib-players').innerHTML = c.players.map((s) => {
       const mark = { ok: '✓', fail: '⚠︎ using a default', wait: s.progress ? esc(s.progress) : 'watching…', skip: '—', 'n/a': '—' }[s.status] || '…';
-      return `<div class="calib-seat" style="--seat:${COLOR[s.id]}"><span class="dot"></span>${esc(s.name)} <b>${mark}</b></div>`;
+      return `<div class="calib-player" style="--player:${COLOR[s.id]}"><span class="dot"></span>${esc(s.name)} <b>${mark}</b></div>`;
     }).join('');
-    $('calib-left').textContent = c.seats.some((s) => s.status === 'wait') ? `moving on in ${c.left} s` : '';
+    $('calib-left').textContent = c.players.some((s) => s.status === 'wait') ? `moving on in ${c.left} s` : '';
     $('calib-skip').hidden = this.role !== 'host';
   }
 

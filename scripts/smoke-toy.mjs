@@ -108,7 +108,7 @@ function touchDriver() {
       if (v.coach) st.coachSeen = true; else if (st.coachSeen) st.coachGone = true;
       st.maxPull = Math.max(st.maxPull, Math.abs(g.pullNow || 0));
     } else {
-      if (v.phase === 'fall' && !st.fall) st.fall = { recent: g.cut.recent, angle: v.fallPreview, target: v.targetDeg, roll: v.rolls.A, pull: g.pullNow, thumb: g.seats.A.keys.thumb };
+      if (v.phase === 'fall' && !st.fall) st.fall = { recent: g.cut.recent, angle: v.fallPreview, target: v.targetDeg, roll: v.rolls.A, pull: g.pullNow, thumb: g.players.A.keys.thumb };
       if (sawHeld) { const [x, y] = centre(saw); ev(saw, 'pointerup', x, y, 1); sawHeld = false; }
       if (steerHeld) { ev(steer, 'pointerup', 0, 0, 2); steerHeld = false; }
     }
@@ -136,7 +136,7 @@ async function tapOn(p, sel) {
   await p.click(sel);
 }
 
-/** Open a phone page for a pairing link with ?sim=…, then tap start. */
+/** Open a phone page for a phone link with ?sim=…, then tap start. */
 async function phone(link, sim, label, errors) {
   const [front, frag] = link.split('#');
   const url = `${front}${front.includes('?') ? '&' : '?'}sim=${encodeURIComponent(sim)}#${frag}`;
@@ -185,8 +185,8 @@ async function run(name) {
 
     if (name === 'phones' || name === 'lag' || name === 'waggle' || name === 'reversed') {
       const host = await page(`${base}/?host&spike${shots ? '' : '&noscene'}`, 'host', errors); pages.push(host);
-      await waitFor(host, () => window.__game?.seats.A.link && window.__game?.seats.B.link, { label: 'links' });
-      const links = await host.evaluate(() => [window.__game.seats.A.link, window.__game.seats.B.link]);
+      await waitFor(host, () => window.__game?.players.A.link && window.__game?.players.B.link, { label: 'links' });
+      const links = await host.evaluate(() => [window.__game.players.A.link, window.__game.players.B.link]);
       if (shots) { await sleep(1500); await host.screenshot({ path: path.join(outDir, `smoke-${name}-lobby.png`) }); }
       const pa = await phone(links[0], name === 'waggle' ? 'fast' : 'good', 'phoneA', errors); pages.push(pa);
       if (shots) { await pa.setViewport({ width: 390, height: 780 }); await sleep(800); await pa.screenshot({ path: path.join(outDir, 'smoke-phone.png') }); }
@@ -195,7 +195,7 @@ async function run(name) {
       await host.evaluate(() => { window.__game.start(); window.__game.safetyOk(); window.__game.skipIntro(); });
       if (shots) { await sleep(1500); await host.screenshot({ path: path.join(outDir, `smoke-${name}-calib.png`) }); }
       await waitFor(host, () => ['notch', 'saw'].includes(window.__game.phase), { timeout: 120000, label: 'calibration done' });
-      const cal = await host.evaluate(() => Object.values(window.__game.seats).map((s) => ({ id: s.id, calib: s.calib, lag: s.buffer.lagMs, tempo: s.tempo })));
+      const cal = await host.evaluate(() => Object.values(window.__game.players).map((s) => ({ id: s.id, calib: s.calib, lag: s.buffer.lagMs, tempo: s.tempo })));
       if (name === 'reversed') {
         const flips = cal.map((c) => c.id + ':' + (c.calib.autoFlipped || 'no') + ' (parity ' + c.calib.parity + ')').join(', ');
         check(cal[0].calib.autoFlipped !== 'yes' && cal[1].calib.autoFlipped === 'yes', 'the lesson turns round only the backwards phone: ' + flips);
@@ -232,8 +232,8 @@ async function run(name) {
     if (name === 'menus') {
       // A whole game run from a phone: start, safety, skip, pause, resume, stop.
       const host = await page(`${base}/?host&grandma&noscene`, 'host', errors); pages.push(host);
-      await waitFor(host, () => window.__game?.seats.A.link, { label: 'link' });
-      const link = await host.evaluate(() => window.__game.seats.A.link);
+      await waitFor(host, () => window.__game?.players.A.link, { label: 'link' });
+      const link = await host.evaluate(() => window.__game.players.A.link);
       const pa = await phone(link, 'good', 'phoneA', errors); pages.push(pa);
       const tap = async (id) => {
         // Find and tap in one step: the menu can be re-rendered between a find and a click.
@@ -289,8 +289,8 @@ async function run(name) {
       await waitFor(host, () => document.getElementById('title-flow').current === 'title-main', { timeout: 5000, label: 'back by Esc' });
       check(true, 'arrows + Enter open Online duo; Esc goes back (FocusController over uf-flow)');
       await tapOn(host, '[data-title="solo"]');
-      await waitFor(host, () => window.__game?.phase === 'lobby' && window.__game.seats.A.link, { label: 'solo lobby' });
-      const m = await host.evaluate(() => ({ mode: window.__game.mode, b: window.__game.seats.B.kind, title: document.getElementById('lobby-title').textContent }));
+      await waitFor(host, () => window.__game?.phase === 'lobby' && window.__game.players.A.link, { label: 'solo lobby' });
+      const m = await host.evaluate(() => ({ mode: window.__game.mode, b: window.__game.players.B.kind, title: document.getElementById('lobby-title').textContent }));
       check(m.mode === 'solo' && m.b === 'grandma', `Solo: Grandma holds the right handle (${m.title})`);
       await tapOn(host, '[data-action="keys"][data-arg="A"]');
       await waitFor(host, () => window.__game.canStart(), { label: 'can start' });
@@ -315,7 +315,7 @@ async function run(name) {
       check(true, 'the pause menu goes back to the main menu');
       await tapOn(host, '[data-title="couch"]');
       await waitFor(host, () => window.__game.phase === 'lobby' && window.__game.mode === 'couch', { label: 'couch lobby' });
-      check(await host.evaluate(() => window.__game.seats.B.kind === 'open' && window.__game.seats.A.kind === 'keys'), 'picking Two players frees the right handle; the left keeps its keyboard');
+      check(await host.evaluate(() => window.__game.players.B.kind === 'open' && window.__game.players.A.kind === 'keys'), 'picking Two players frees the right handle; the left keeps its keyboard');
     }
 
     if (name === 'menu-online') {
@@ -326,7 +326,7 @@ async function run(name) {
       await tapOn(host, '[data-title="online-host"]');
       await waitFor(host, () => window.__game?.mode === 'online' && window.__game.inviteOpen && window.__game.room?.relay?.open, { label: 'hosting online' });
       const code = await host.evaluate(() => window.__game.room.code);
-      const shown = await waitFor(host, () => document.querySelector('#lobby-seats uf-join-code')?.getAttribute('value'), { label: 'code shown' });
+      const shown = await waitFor(host, () => document.querySelector('#lobby-players uf-join-code')?.getAttribute('value'), { label: 'code shown' });
       check(shown === code, `the host's lobby shows the code ${code}`);
       await tapOn(host, '[data-action="keys"][data-arg="A"]');
 
@@ -344,23 +344,23 @@ async function run(name) {
       check(head.includes(code), `the guest's lobby says "${head}"`);
       await waitFor(guest, () => document.querySelector('[data-action="guest-keys"]'), { label: 'guest keyboard button' });
       await tapOn(guest, '[data-action="guest-keys"]');
-      await waitFor(host, () => window.__game.seats.B.phone.keys && window.__game.canStart(), { label: 'both handles ready' });
+      await waitFor(host, () => window.__game.players.B.phone.keys && window.__game.canStart(), { label: 'both handles ready' });
       check(true, 'the other home takes the right handle by keyboard');
       // Both screens chop on their turn and pull on their beats, from the keyboard.
-      const drive = (seat) => {
-        const keys = seat === 'A' ? { pull: 'KeyF', chop: 'KeyD' } : { pull: 'KeyJ', chop: 'KeyK' };
+      const drive = (player) => {
+        const keys = player === 'A' ? { pull: 'KeyF', chop: 'KeyD' } : { pull: 'KeyJ', chop: 'KeyK' };
         const fire = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
         let held = false, lastChop = 0;
         setInterval(() => {
-          const v = seat === 'A' ? window.__game?.view : window.__guest?.view;
-          const hNow = seat === 'A' ? performance.now() : window.__guest.clock.toHost(performance.now());
+          const v = player === 'A' ? window.__game?.view : window.__guest?.view;
+          const hNow = player === 'A' ? performance.now() : window.__guest.clock.toHost(performance.now());
           if (!v) return;
-          if (v.phase === 'notch' && v.litFace === seat && hNow - lastChop > 900) { lastChop = hNow; fire('keydown', keys.chop); fire('keyup', keys.chop); }
+          if (v.phase === 'notch' && v.litFace === player && hNow - lastChop > 900) { lastChop = hNow; fire('keydown', keys.chop); fire('keyup', keys.chop); }
           let want = false;
           if (v.phase === 'saw' && v.song) {
             const bp = (hNow - v.song.startH) / (60000 / v.song.bpm);
             // A pulls through even beats (arriving pulled on odd), B through odd.
-            want = bp >= 0 && (Math.floor(bp) % 2 === 0) === (seat === 'A');
+            want = bp >= 0 && (Math.floor(bp) % 2 === 0) === (player === 'A');
           }
           if (want !== held) { held = want; fire(want ? 'keydown' : 'keyup', keys.pull); }
         }, 8);
@@ -393,7 +393,7 @@ async function run(name) {
       check(menu.solo === 'Solo — on this phone' && menu.couch, `the phone's menu: "${menu.solo}", Two players greyed out`);
       await touchTap(host, '[data-title="solo"]');
       await waitFor(host, () => window.__game?.phase === 'intro', { timeout: 20000, label: 'straight to the cold open' });
-      const st0 = await host.evaluate(() => ({ touch: document.documentElement.hasAttribute('data-touch'), a: window.__game.seats.A.kind, t: window.__game.seats.A.keys.touch, b: window.__game.seats.B.kind }));
+      const st0 = await host.evaluate(() => ({ touch: document.documentElement.hasAttribute('data-touch'), a: window.__game.players.A.kind, t: window.__game.players.A.keys.touch, b: window.__game.players.B.kind }));
       check(st0.touch && st0.a === 'keys' && st0.t && st0.b === 'grandma', 'one tap on Solo: no lobby, no safety card — thumbs on the left handle, Grandma on the right');
       await host.evaluate(`(${touchDriver.toString()})()`);
       await touchTap(host, '#intro-skip');
@@ -433,11 +433,11 @@ async function run(name) {
 
     if (name === 'grandma') {
       const host = await page(`${base}/?host&grandma${shots ? '' : '&noscene'}`, 'host', errors); pages.push(host);
-      await waitFor(host, () => window.__game?.seats.A.link, { label: 'link' });
-      const link = await host.evaluate(() => window.__game.seats.A.link);
+      await waitFor(host, () => window.__game?.players.A.link, { label: 'link' });
+      const link = await host.evaluate(() => window.__game.players.A.link);
       const pa = await phone(link, 'good', 'phoneA', errors); pages.push(pa);
       await waitFor(host, () => window.__game?.canStart(), { label: 'ready' });
-      check(await host.evaluate(() => window.__game.seats.B.kind === 'grandma'), 'Grandma holds the far handle');
+      check(await host.evaluate(() => window.__game.players.B.kind === 'grandma'), 'Grandma holds the far handle');
       await host.evaluate(() => { window.__game.start(); window.__game.safetyOk(); window.__game.skipIntro(); });
       await waitFor(host, () => ['notch', 'saw'].includes(window.__game.phase), { timeout: 120000, label: 'calibration done' });
       const s = await playTree(host, 'grandma');
@@ -446,14 +446,14 @@ async function run(name) {
 
     if (name === 'online') {
       const host = await page(`${base}/?host=online${shots ? '' : '&noscene'}`, 'host', errors); pages.push(host);
-      await waitFor(host, () => window.__game?.seats.A.link && window.__game?.room?.relay?.open, { label: 'host up' });
+      await waitFor(host, () => window.__game?.players.A.link && window.__game?.room?.relay?.open, { label: 'host up' });
       const code = await host.evaluate(() => window.__game.room.code);
       const guest = await page(`${base}/?join=${code}${shots ? '' : '&noscene'}`, 'guest', errors); pages.push(guest);
       await waitFor(host, () => window.__game.guests.size === 1, { label: 'guest joined' });
       await waitFor(guest, () => window.__guest?.clock?.synced, { label: 'guest clock' });
-      const guestLink = await waitFor(guest, () => document.querySelector('#lobby-seats uf-qr')?.getAttribute('value'), { label: 'guest QR' });
+      const guestLink = await waitFor(guest, () => document.querySelector('#lobby-players uf-qr')?.getAttribute('value'), { label: 'guest QR' });
       check(/#\w{5}\.2\./.test(guestLink), 'guest screen shows its own phone QR for the right handle');
-      const linkA = await host.evaluate(() => window.__game.seats.A.link);
+      const linkA = await host.evaluate(() => window.__game.players.A.link);
       const pa = await phone(linkA, 'good', 'phoneA(host home)', errors); pages.push(pa);
       const pb = await phone(guestLink, 'good', 'phoneB(guest home)', errors); pages.push(pb);
       await waitFor(host, () => window.__game?.canStart(), { label: 'both ready' });

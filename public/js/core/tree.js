@@ -45,9 +45,9 @@ export function bladeLean(rollA, rollB) {
 
 /**
  * The blade's lean for this pair. Grandma follows her partner's twist (Pete,
- * 2026-10-22: solo steers at full strength), so a seat she holds copies the
- * other seat's roll before the two are averaged.
- * @param {number} rollA @param {number} rollB @param {'A'|'B'|null} [grandma] the seat Grandma holds
+ * 2026-10-22: solo steers at full strength), so the handle she holds copies the
+ * other player's roll before the two are averaged.
+ * @param {number} rollA @param {number} rollB @param {'A'|'B'|null} [grandma] the player Grandma plays as
  */
 export function steerLean(rollA, rollB, grandma = null) {
   if (grandma === 'A') return bladeLean(rollB, rollB);

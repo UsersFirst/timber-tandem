@@ -3,7 +3,7 @@
 // sim — a pretend sawyer for headless tests and desktop dev (?sim=...)
 // ============================================================
 // Generates RawMotion as if a person held this phone in a fist grip:
-//   ?sim=good        saws on the beat as this seat should
+//   ?sim=good        saws on the beat as this player should
 //   ?sim=lag:150     saws 150 ms behind the beat (calibration absorbs this)
 //   ?sim=late:260    on the beat while calibrating, 260 ms late while playing
 //   ?sim=fast        saws at twice the beat (waggle; should chatter)
@@ -24,14 +24,14 @@ import { targetS } from '../core/saw-model.js';
 const G = 9.81;
 
 export class SimSawyer {
-  /** @param {string} spec @param {URLSearchParams} params @param {number} seat */
-  constructor(spec, params, seat) {
+  /** @param {string} spec @param {URLSearchParams} params @param {number} playerNumber */
+  constructor(spec, params, playerNumber) {
     const [kind, arg] = spec.split(':');
     this.kind = kind || 'good';
     this.lagMs = kind === 'lag' || kind === 'late' ? Number(arg) || 120 : 0;
     this.steer = Number(params.get('steer') || 0);
     this.amp = Number(params.get('amp') || 0.12);
-    this.seat = seat;
+    this.playerNumber = playerNumber;
     this.mode = 'lobby';
     this.modeAt = 0;
     /** @type {{startH:number, bpm:number}|null} */
@@ -71,7 +71,7 @@ export class SimSawyer {
     this.chopAt.push(performance.now() + 250 + 100 * Math.random());
   }
 
-  /** Stroke position this seat should hold at local time t (before lag). */
+  /** Stroke position this player should hold at local time t (before lag). */
   _p(t) {
     const bpm = this.song?.bpm || 96;
     const beatMs = 60000 / bpm;
@@ -80,7 +80,7 @@ export class SimSawyer {
     let bp = (t - lag - startLocal) / beatMs;
     if (this.kind === 'fast') bp *= 2;
     const s = targetS(bp);
-    return this.seat === 1 ? s : -s;
+    return this.playerNumber === 1 ? s : -s;
   }
 
   /** @param {number} t @returns {RawMotion} */

@@ -5,7 +5,7 @@
 // Blade lies flat in x-z (teeth toward -z), with a belly. It bends with
 // strain: compression (e < 0) bows it up in y; tension (e > 0) makes it
 // taut and shimmer. Handles are vertical wooden posts at each end with a
-// band in the seat colour; the blamed handle glows red.
+// band in the player colour; the blamed handle glows red.
 // ============================================================
 
 import * as THREE from 'three';
@@ -20,7 +20,7 @@ export const TRAVEL = 0.26;
 /** Handle post height (m). */
 export const HANDLE_H = 0.34;
 
-const SEAT_COLORS = { A: 0xe8743b, B: 0x3b9be8 };
+const PLAYER_COLORS = { A: 0xe8743b, B: 0x3b9be8 };
 
 export class Saw {
   constructor() {
@@ -68,19 +68,19 @@ export class Saw {
     // ---- handles ----
     /** @type {Record<'A'|'B', {mesh: THREE.Mesh, mat: THREE.MeshStandardMaterial, x: number}>} */
     this.handles = /** @type {any} */ ({});
-    for (const seat of /** @type {const} */ (['A', 'B'])) {
-      const x = seat === 'A' ? -BLADE_L / 2 - 0.03 : BLADE_L / 2 + 0.03;
+    for (const player of /** @type {const} */ (['A', 'B'])) {
+      const x = player === 'A' ? -BLADE_L / 2 - 0.03 : BLADE_L / 2 + 0.03;
       const parts = [
         paint(new THREE.CylinderGeometry(0.03, 0.034, HANDLE_H, 8), 0x8a5a33),
-        placed(paint(new THREE.CylinderGeometry(0.038, 0.038, 0.05, 8), SEAT_COLORS[seat]), new THREE.Matrix4().makeTranslation(0, -HANDLE_H * 0.42, 0)),
-        placed(paint(new THREE.BoxGeometry(0.06, 0.05, 0.05), 0x5b5f63), new THREE.Matrix4().makeTranslation(seat === 'A' ? 0.03 : -0.03, 0, 0.04)),
+        placed(paint(new THREE.CylinderGeometry(0.038, 0.038, 0.05, 8), PLAYER_COLORS[player]), new THREE.Matrix4().makeTranslation(0, -HANDLE_H * 0.42, 0)),
+        placed(paint(new THREE.BoxGeometry(0.06, 0.05, 0.05), 0x5b5f63), new THREE.Matrix4().makeTranslation(player === 'A' ? 0.03 : -0.03, 0, 0.04)),
       ];
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, flatShading: true, emissive: 0x000000 });
       const mesh = new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)), false), mat);
       mesh.position.set(x, 0.0, 0.05);
       mesh.castShadow = true;
       this.tilt.add(mesh);
-      this.handles[seat] = { mesh, mat, x };
+      this.handles[player] = { mesh, mat, x };
     }
 
     this.time = 0;
@@ -103,9 +103,9 @@ export class Saw {
     this.heat = 0;
   }
 
-  /** World positions where a goose's two hands grip its handle. @param {'A'|'B'} seat */
-  gripPoints(seat) {
-    const h = this.handles[seat].mesh;
+  /** World positions where a goose's two hands grip its handle. @param {'A'|'B'} player */
+  gripPoints(player) {
+    const h = this.handles[player].mesh;
     const top = new THREE.Vector3(0, HANDLE_H * 0.3, 0);
     const low = new THREE.Vector3(0, -HANDLE_H * 0.12, 0);
     h.localToWorld(top); h.localToWorld(low);
@@ -163,13 +163,13 @@ export class Saw {
       const h = Math.min(1, this.heat) * (0.75 + 0.25 * Math.sin(this.time * 38));
       this.bladeMat.emissive.lerp(_hot.setRGB(0.95, 0.22 + 0.2 * (1 - this.heat), 0.04), h);
     }
-    for (const seat of /** @type {const} */ (['A', 'B'])) {
-      const want = v.blame === seat && v.zone !== 'green' ? 1 : 0;
-      this.flash[seat] = Math.max(want ? 0.8 : 0, this.flash[seat] - dt * 1.4);
-      const k = Math.min(1, this.flash[seat]);
-      this.handles[seat].mat.emissive.setRGB(0.9 * k, 0.08 * k, 0.02 * k);
-      this.handles[seat].mesh.position.y = this.buck > 0 ? Math.sin(this.time * 55 + (seat === 'A' ? 0 : 1)) * 0.025 * this.buck : 0;
-      this.handles[seat].mesh.rotation.z = this.buck > 0 ? Math.sin(this.time * 41 + (seat === 'A' ? 2 : 0)) * 0.12 * this.buck : 0;
+    for (const player of /** @type {const} */ (['A', 'B'])) {
+      const want = v.blame === player && v.zone !== 'green' ? 1 : 0;
+      this.flash[player] = Math.max(want ? 0.8 : 0, this.flash[player] - dt * 1.4);
+      const k = Math.min(1, this.flash[player]);
+      this.handles[player].mat.emissive.setRGB(0.9 * k, 0.08 * k, 0.02 * k);
+      this.handles[player].mesh.position.y = this.buck > 0 ? Math.sin(this.time * 55 + (player === 'A' ? 0 : 1)) * 0.025 * this.buck : 0;
+      this.handles[player].mesh.rotation.z = this.buck > 0 ? Math.sin(this.time * 41 + (player === 'A' ? 2 : 0)) * 0.12 * this.buck : 0;
     }
   }
 

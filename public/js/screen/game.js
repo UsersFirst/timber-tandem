@@ -1,6 +1,6 @@
 // @ts-check
 // ============================================================
-// game — the host's game: seats, lobby, calibration, the tree (notch → back
+// game — the host's game: players, lobby, calibration, the tree (notch → back
 // cut → TIMBER → score), Grandma, and what every screen shows
 // ============================================================
 // Runs only on the hosting screen (the one copy of the saw, Tandemonium's
@@ -10,18 +10,18 @@
 // ============================================================
 
 import { createSaw, stepSaw, temperOf, zoneOf, targetS, grandmaHandle, SAW } from '../core/saw-model.js';
-import { SeatBuffer, matchedTime, HoldPull } from '../core/input-buffer.js';
+import { PlayerBuffer, matchedTime, HoldPull } from '../core/input-buffer.js';
 import { createNotch, notchHit, notchFrac } from '../core/notch.js';
 import { TREES, createCut, cutBite, fallAngle, cutFrac, landing, steerLean } from '../core/tree.js';
 import { TreePull, PULL, keysRoll } from '../core/tree-pull.js';
 import { lagToBeat, songTempo, pullParity } from '../core/calibration.js';
-import { SEATS } from '../core/protocol.js';
-import { menuFor, isMode, seatBChangesHome, remoteMenu, hostOnly } from '../core/modes.js';
+import { PLAYERS } from '../core/protocol.js';
+import { menuFor, isMode, playerBChangesHome, otherHomeMenu, hostOnly } from '../core/modes.js';
 import { LinePicker, LINES, GrandpaPicker } from './lines.js';
 import { SpikeStore } from './spike-store.js';
 
-/** @typedef {'A'|'B'} SeatId */
-/** @typedef {'open'|'phone'|'grandma'|'keys'|'bot'} SeatKind */
+/** @typedef {'A'|'B'} PlayerId */
+/** @typedef {'open'|'phone'|'grandma'|'keys'|'bot'} PlayerKind */
 
 const CALIB_STEPS = /** @type {const} */ (['rest', 'pull', 'saw', 'twist', 'chop']);
 const CALIB_TEXT = {
@@ -44,18 +44,18 @@ const MAX_LAG_COMP_MS = 220;
 const GOOSE_NAMES = { winston: 'Sir Winston', victoria: 'Lady Victoria', grandma: 'Grandma' };
 
 /**
- * @typedef {object} SeatSlot
- * @property {SeatId} id
- * @property {number} num            relay seat number (1 = A, 2 = B)
- * @property {SeatKind} kind
+ * @typedef {object} Player
+ * @property {PlayerId} id
+ * @property {number} num            the player's number on the relay (1 = A, 2 = B)
+ * @property {PlayerKind} kind
  * @property {'winston'|'victoria'|'grandma'} goose
- * @property {SeatBuffer} buffer
+ * @property {PlayerBuffer} buffer
  * @property {{joined:boolean, motion:string, calibrated:boolean, rateHz:number, sim:string|null, ua:string, flipped:boolean, keys:boolean}} phone
  * @property {'here'|string} home    'here' or 'guest:<id>'
  * @property {HoldPull} hold
  * @property {{pull:boolean, left:boolean, right:boolean, touch:boolean, thumb:number}} keys  keyboard or touch (touch: thumb = the steer pad, -1..1)
  * @property {number} botLag
- * @property {string} link           pairing URL for this seat's phone (host only)
+ * @property {string} link           the link for this player's phone (host only)
  * @property {Record<string,string>} calib  step → 'wait'|'ok'|'fail'|'skip'
  * @property {number|null} tempo
  * @property {number} lastRoll
@@ -73,8 +73,8 @@ export class Game {
     this.gpLines = new GrandpaPicker();
     /** Grandpa keeps quiet until then (ms), so he never talks over himself. */
     this.gpQuietUntil = 0;
-    /** @type {Record<SeatId, SeatSlot>} */
-    this.seats = { A: this._slot('A', 1, 'winston'), B: this._slot('B', 2, 'victoria') };
+    /** @type {Record<PlayerId, Player>} */
+    this.players = { A: this._player('A', 1, 'winston'), B: this._player('B', 2, 'victoria') };
     this.phase = 'lobby';
     this.phaseAt = performance.now();
     /** How this screen is playing (core/modes.js). @type {import('../core/modes.js').Mode} */
@@ -88,7 +88,7 @@ export class Game {
     this.notch = createNotch(this.tree.notchSteps);
     /** @type {any[]} */
     this.scores = [];
-    this.calib = { idx: 0, stage: '', at: 0, beat0: 0, pullRetried: false, revs: /** @type {Record<SeatId, number[]>} */ ({ A: [], B: [] }), pulls: /** @type {Record<SeatId, number[]>} */ ({ A: [], B: [] }) };
+    this.calib = { idx: 0, stage: '', at: 0, beat0: 0, pullRetried: false, revs: /** @type {Record<PlayerId, number[]>} */ ({ A: [], B: [] }), pulls: /** @type {Record<PlayerId, number[]>} */ ({ A: [], B: [] }) };
     this.paused = false;
     this.lastBroadcast = 0;
     this.lastFrame = performance.now();
@@ -116,10 +116,10 @@ export class Game {
     this._applyDevParams();
   }
 
-  /** @param {SeatId} id @param {number} num @param {'winston'|'victoria'|'grandma'} goose @returns {SeatSlot} */
-  _slot(id, num, goose) {
+  /** @param {PlayerId} id @param {number} num @param {'winston'|'victoria'|'grandma'} goose @returns {Player} */
+  _player(id, num, goose) {
     return {
-      id, num, kind: 'open', goose, buffer: new SeatBuffer(),
+      id, num, kind: 'open', goose, buffer: new PlayerBuffer(),
       phone: { joined: false, motion: 'pending', calibrated: false, rateHz: 0, sim: null, ua: '', flipped: false, keys: false },
       home: 'here', hold: new HoldPull(), keys: { pull: false, left: false, right: false, touch: false, thumb: 0 }, botLag: 0, link: '',
       calib: {}, tempo: null, lastRoll: 0,
@@ -131,11 +131,11 @@ export class Game {
     const bots = this.params.get('bots');
     if (bots) for (const part of bots.split(',')) {
       const [id, kind, arg] = part.split(':');
-      const s = this.seats[/** @type {SeatId} */ (id)];
+      const s = this.players[/** @type {PlayerId} */ (id)];
       if (s) { s.kind = 'bot'; s.botLag = kind === 'lag' ? Number(arg) || 120 : 0; }
     }
     const keys = this.params.get('keys');
-    if (keys) for (const id of keys.split(',')) { const s = this.seats[/** @type {SeatId} */ (id)]; if (s) s.kind = 'keys'; }
+    if (keys) for (const id of keys.split(',')) { const s = this.players[/** @type {PlayerId} */ (id)]; if (s) s.kind = 'keys'; }
     if (this.params.has('grandma')) { this.mode = 'solo'; this.useGrandma(true); }
   }
 
@@ -152,7 +152,7 @@ export class Game {
 
   /** @param {keyof typeof LINES} key @param {number} [holdMs] */
   say(key, holdMs = 3800) {
-    const solo = this.seats.A.kind === 'grandma' || this.seats.B.kind === 'grandma';
+    const solo = this.players.A.kind === 'grandma' || this.players.B.kind === 'grandma';
     const [who, text] = this.lines.pick(key, solo);
     this.caption = { who, text, until: performance.now() + holdMs };
     this.emit({ k: 'caption', who, text, holdMs });
@@ -185,44 +185,44 @@ export class Game {
 
   // ---------------- lobby ----------------
 
-  /** Seat B goes to Grandma (solo), or back to open. @param {boolean} on */
+  /** Grandma plays as player B (solo), or player B goes back to open. @param {boolean} on */
   useGrandma(on) {
-    const B = this.seats.B;
+    const B = this.players.B;
     if (on) { B.kind = 'grandma'; B.goose = 'grandma'; B.home = 'here'; }
     else { B.kind = B.phone.joined ? 'phone' : 'open'; B.goose = 'victoria'; }
     this._castChanged();
   }
 
-  /** @param {SeatId} id @param {SeatKind} kind */
+  /** @param {PlayerId} id @param {PlayerKind} kind */
   setKind(id, kind) {
-    const s = this.seats[id];
+    const s = this.players[id];
     s.kind = kind;
     if (id === 'B') s.goose = kind === 'grandma' ? 'grandma' : 'victoria';
     this._castChanged();
   }
 
   _castChanged() {
-    this.emit({ k: 'cast', cast: { A: this.seats.A.goose, B: this.seats.B.goose } });
+    this.emit({ k: 'cast', cast: { A: this.players.A.goose, B: this.players.B.goose } });
   }
 
   /**
    * Choose how to play (from the main menu, the lobby, or a phone). Only
-   * before a game starts. Seat A stays as it is; seat B follows the mode.
+   * before a game starts. Player A stays as it is; player B follows the mode.
    * @param {import('../core/modes.js').Mode} mode
    */
   setMode(mode) {
     if (!isMode(mode) || (this.phase !== 'lobby' && this.phase !== 'title')) return false;
     const from = this.mode;
     this.mode = mode;
-    const B = this.seats.B;
+    const B = this.players.B;
     if (mode !== 'online') {
       if (this.inviteOpen) this.openInvite(false);
       this._endOnline();
       B.home = 'here';
     }
     // A link (and any phone on it) for one home must not carry over to the
-    // other: a fresh seat-B link drops it (the relay closes the old socket).
-    if (seatBChangesHome(from, mode)) {
+    // other: a fresh player-B link drops it (the relay closes the old socket).
+    if (playerBChangesHome(from, mode)) {
       if (B.kind === 'phone') B.kind = 'open';
       B.phone.joined = false;
       B.phone.motion = 'pending';
@@ -239,8 +239,8 @@ export class Game {
     return true;
   }
 
-  /** Is this seat played from the other home? @param {SeatSlot} s */
-  _remote(s) { return this.mode === 'online' && s.id === 'B'; }
+  /** Is this player in the other home? @param {Player} s */
+  _otherHome(s) { return this.mode === 'online' && s.id === 'B'; }
 
   /** Leave online play: tell the other home's screen, and forget it. */
   _endOnline() {
@@ -255,11 +255,11 @@ export class Game {
     this._setPhase('title');
   }
 
-  /** Open seat B to a second home (online duo). */
+  /** Open player B to a second home (online duo). */
   openInvite(on = true) {
     this.inviteOpen = on;
     this.room?.setInvite(on);
-    if (on && this.seats.B.kind === 'grandma' && this.phase === 'lobby') this.useGrandma(false);
+    if (on && this.players.B.kind === 'grandma' && this.phase === 'lobby') this.useGrandma(false);
   }
 
   async refreshLinks() {
@@ -269,13 +269,13 @@ export class Game {
     if (this.params.get('relay')) qs.set('relay', this.params.get('relay') || '');
     if (this.spike) qs.set('spike', '1');
     const q = qs.toString();
-    for (const s of Object.values(this.seats)) s.link = await this.room.phoneLink(s.num, { query: q });
-    // A guest home gets seat B's link to show its own phone.
-    for (const id of this.guests) this.room.toScreens({ t: 'pair', seat: 2, link: this.seats.B.link }, id);
+    for (const s of Object.values(this.players)) s.link = await this.room.phoneLink(s.num, { query: q });
+    // A guest home gets player B's link to show its own phone.
+    for (const id of this.guests) this.room.toScreens({ t: 'pair', seat: 2, link: this.players.B.link }, id);
   }
 
-  /** @param {SeatSlot} s */
-  seatState(s) {
+  /** @param {Player} s */
+  playerState(s) {
     if (s.kind === 'grandma' || s.kind === 'bot' || s.kind === 'keys') return 'ready';
     if (s.kind === 'open') return s.phone.joined ? 'joined' : 'open';
     if (!s.phone.joined) return 'open';
@@ -284,7 +284,7 @@ export class Game {
   }
 
   canStart() {
-    return this.phase === 'lobby' && this.seatState(this.seats.A) === 'ready' && this.seatState(this.seats.B) === 'ready';
+    return this.phase === 'lobby' && this.playerState(this.players.A) === 'ready' && this.playerState(this.players.B) === 'ready';
   }
 
   start() {
@@ -305,7 +305,7 @@ export class Game {
 
   /** After the cold open: Grandma's lesson (calibration) if any phone needs it, then the tree. */
   _afterIntro() {
-    const needs = Object.values(this.seats).some((s) => s.kind === 'phone' && s.phone.motion === 'ok' && !s.phone.calibrated);
+    const needs = Object.values(this.players).some((s) => s.kind === 'phone' && s.phone.motion === 'ok' && !s.phone.calibrated);
     if (needs) this._enterCalibrate();
     else this._startTree();
   }
@@ -313,17 +313,17 @@ export class Game {
   // ---------------- phone and screen messages ----------------
 
   /** @param {number} num */
-  seatByNum(num) {
-    return num === 1 ? this.seats.A : num === 2 ? this.seats.B : null;
+  playerByNum(num) {
+    return num === 1 ? this.players.A : num === 2 ? this.players.B : null;
   }
 
   /** @param {number} num */
   onPadJoined(num) {
-    const s = this.seatByNum(num);
+    const s = this.playerByNum(num);
     if (!s) return;
     s.phone.joined = true;
-    // A new device on this seat (or the same one back) says what it is in its
-    // hello: until then it isn't ready, even if a keyboard held the seat before.
+    // A new device for this player (or the same one back) says what it is in its
+    // hello: until then it isn't ready, even if this player had a keyboard before.
     s.phone.motion = 'pending';
     s.phone.keys = false;
     // Solo keeps Grandma on the right handle whatever scans.
@@ -332,7 +332,7 @@ export class Game {
       if (s.id === 'B') s.goose = 'victoria';
       this._castChanged();
     }
-    const info = SEATS[num - 1];
+    const info = PLAYERS[num - 1];
     this.room?.toPad(num, { t: 'seat', seat: num, color: info.color, label: `${GOOSE_NAMES[s.goose]} · ${info.label}` });
     this._sendMode(s);
     this._menuKey = '';
@@ -341,7 +341,7 @@ export class Game {
 
   /** @param {number} num */
   onPadLeft(num) {
-    const s = this.seatByNum(num);
+    const s = this.playerByNum(num);
     if (!s) return;
     s.phone.joined = false;
     if ((this.phase === 'lobby' || this.phase === 'title') && s.kind === 'phone') { s.kind = 'open'; s.phone.motion = 'pending'; s.phone.keys = false; }
@@ -349,7 +349,7 @@ export class Game {
 
   /** @param {number} num @param {any} m */
   onPadMsg(num, m) {
-    const s = this.seatByNum(num);
+    const s = this.playerByNum(num);
     if (!s || !m) return;
     const now = performance.now();
     if (m.t !== 'raw' && m.t !== 'ping') this.log.push({ h: Math.round(now), seat: s.id, m });
@@ -388,7 +388,7 @@ export class Game {
 
   /** @param {number} num @param {any[]} samples @param {number} at */
   onSamples(num, samples, at) {
-    const s = this.seatByNum(num);
+    const s = this.playerByNum(num);
     if (!s || s.kind !== 'phone') return;
     // A sample stamped well in the future means that phone's clock estimate
     // is stale (we reloaded, or it slept): drop it until it re-syncs.
@@ -402,13 +402,13 @@ export class Game {
     const other = [...this.guests].find((g) => g !== id);
     if (other) { this.room?.kickScreen(id); return; }
     this.guests.add(id);
-    // A reconnect mid-game just gets the picture back; the seats only change in the lobby.
+    // A reconnect mid-game just gets the picture back; the players only change in the lobby.
     if (this.phase === 'lobby' || this.phase === 'title') {
-      if (this.seats.B.kind === 'grandma') this.useGrandma(false);
-      this.seats.B.home = 'guest:' + id;
+      if (this.players.B.kind === 'grandma') this.useGrandma(false);
+      this.players.B.home = 'guest:' + id;
     }
     this.room?.toScreens({
-      t: 'welcome', cast: { A: this.seats.A.goose, B: this.seats.B.goose }, song: this.song, phase: this.phase,
+      t: 'welcome', cast: { A: this.players.A.goose, B: this.players.B.goose }, song: this.song, phase: this.phase,
       tree: this.lastTreeDef || null, camera: this.lastCamera || 'intro',
     }, id);
     this.refreshLinks();
@@ -418,14 +418,14 @@ export class Game {
   /** @param {string} id */
   onScreenLeft(id) {
     this.guests.delete(id);
-    if (this.seats.B.home === 'guest:' + id) this.seats.B.home = 'here';
+    if (this.players.B.home === 'guest:' + id) this.players.B.home = 'here';
   }
 
-  // ---------------- keyboard seats ----------------
+  // ---------------- keyboard players ----------------
 
-  /** @param {SeatId} id @param {'pull'|'chop'|'left'|'right'} what @param {boolean} down */
+  /** @param {PlayerId} id @param {'pull'|'chop'|'left'|'right'} what @param {boolean} down */
   key(id, what, down) {
-    const s = this.seats[id];
+    const s = this.players[id];
     if (s.kind !== 'keys') return;
     if (what === 'chop') { if (down) this._onHit(id, performance.now(), 'good'); return; }
     s.keys[what] = down;
@@ -433,32 +433,32 @@ export class Game {
 
   /**
    * Touch: where the thumb is on the steer pad, -1..1 (0 when it lifts).
-   * @param {SeatId} id @param {number} x
+   * @param {PlayerId} id @param {number} x
    */
   touchSteer(id, x) {
-    const s = this.seats[id];
+    const s = this.players[id];
     if (s.kind !== 'keys') return;
     s.keys.thumb = Math.max(-1, Math.min(1, Number(x) || 0));
   }
 
   /**
-   * Solo on this phone (docs/TOUCH-SOLO.md): seat A is the touch pads, seat B
-   * is Grandma, and the game starts at once. No QR lobby (nothing to pair),
-   * no safety card (nothing is swung), no lesson (keys seats skip it).
+   * Solo on this phone (docs/TOUCH-SOLO.md): player A is the touch pads, player B
+   * is Grandma, and the game starts at once. No QR lobby (nothing to connect),
+   * no safety card (nothing is swung), no lesson (keyboard players skip it).
    */
   touchSolo() {
     if (this.phase !== 'lobby' && this.phase !== 'title') return false;
     this.setMode('solo');
-    const A = this.seats.A;
+    const A = this.players.A;
     A.kind = 'keys';
     A.keys = { pull: false, left: false, right: false, touch: true, thumb: 0 };
     this.safetySeen = true;
     return this.start();
   }
 
-  /** Leave touch play: seat A goes back to waiting for a phone or keys. */
+  /** Leave touch play: player A goes back to waiting for a phone or keys. */
   endTouch() {
-    const A = this.seats.A;
+    const A = this.players.A;
     if (!A.keys.touch) return;
     A.keys = { pull: false, left: false, right: false, touch: false, thumb: 0 };
     if (A.kind === 'keys') A.kind = 'open';
@@ -466,29 +466,29 @@ export class Game {
 
   // ---------------- phase: calibrate ----------------
 
-  _calibSeats() {
-    return Object.values(this.seats).filter((s) => s.kind === 'phone' && s.phone.motion === 'ok' && !s.phone.calibrated);
+  _calibPlayers() {
+    return Object.values(this.players).filter((s) => s.kind === 'phone' && s.phone.motion === 'ok' && !s.phone.calibrated);
   }
 
   _enterCalibrate() {
     this._setPhase('calibrate');
     this.calib.idx = 0;
     this.calib.pullRetried = false;
-    for (const s of Object.values(this.seats)) s.calib = {};
+    for (const s of Object.values(this.players)) s.calib = {};
     this.say('calibrate');
     this._calibStep();
   }
 
   _calibStep() {
     const step = CALIB_STEPS[this.calib.idx];
-    for (const s of Object.values(this.seats)) s.calib.progress = '';
+    for (const s of Object.values(this.players)) s.calib.progress = '';
     this.calib.stage = step === 'saw' ? 'free' : step;
     this.calib.at = performance.now();
-    for (const s of this._calibSeats()) s.calib[step] = 'wait';
-    for (const s of Object.values(this.seats)) this._sendMode(s);
+    for (const s of this._calibPlayers()) s.calib[step] = 'wait';
+    for (const s of Object.values(this.players)) this._sendMode(s);
   }
 
-  /** @param {SeatSlot} s @param {any} m */
+  /** @param {Player} s @param {any} m */
   _onCalib(s, m) {
     if (this.phase !== 'calibrate') return;
     const step = CALIB_STEPS[this.calib.idx];
@@ -502,11 +502,11 @@ export class Game {
 
   _calibUpdate(now) {
     const step = CALIB_STEPS[this.calib.idx];
-    const seats = this._calibSeats().filter((s) => !Object.values(s.calib).every((v) => v === 'skip'));
+    const players = this._calibPlayers().filter((s) => !Object.values(s.calib).every((v) => v === 'skip'));
     const timedOut = now - this.calib.at > CALIB_TIMEOUT_MS;
     if (step === 'saw') {
       if (this.calib.stage === 'free') {
-        const ready = seats.every((s) => s.calib.tempo === 'ok');
+        const ready = players.every((s) => s.calib.tempo === 'ok');
         if (ready || timedOut) {
           // Strokes on the clicks: measures each phone's lag to the beat.
           this.calib.stage = 'clicks';
@@ -517,14 +517,14 @@ export class Game {
           const beatMs = 60000 / CLICK_BPM;
           this.song = null;
           this.emit({ k: 'clicks', startH: this.calib.beat0, bpm: CLICK_BPM, count: CLICKS });
-          for (const s of Object.values(this.seats)) this._sendMode(s, { song: { startH: this.calib.beat0, bpm: CLICK_BPM } });
+          for (const s of Object.values(this.players)) this._sendMode(s, { song: { startH: this.calib.beat0, bpm: CLICK_BPM } });
           void beatMs;
         }
         return;
       }
       const beatMs = 60000 / CLICK_BPM;
       if (now > this.calib.beat0 + (CLICKS + 0.5) * beatMs) {
-        for (const s of seats) {
+        for (const s of players) {
           // Skip the first two clicks while people find the beat.
           const revs = this.calib.revs[s.id].filter((t) => t > this.calib.beat0 + 1.5 * beatMs);
           const lag = lagToBeat(revs, this.calib.beat0, beatMs);
@@ -548,12 +548,12 @@ export class Game {
       }
       return;
     }
-    const done = seats.every((s) => s.calib[step] === 'ok' || s.calib[step] === 'fail');
+    const done = players.every((s) => s.calib[step] === 'ok' || s.calib[step] === 'fail');
     if (done || timedOut) {
-      for (const s of seats) if (s.calib[step] === 'wait') s.calib[step] = 'fail';
+      for (const s of players) if (s.calib[step] === 'wait') s.calib[step] = 'fail';
       // The pull sets which way is "toward you": never guess it. Once more
       // for any phone that missed it.
-      const missed = seats.filter((s) => s.calib[step] === 'fail');
+      const missed = players.filter((s) => s.calib[step] === 'fail');
       if (step === 'pull' && missed.length && !this.calib.pullRetried) {
         this.calib.pullRetried = true;
         this.calib.at = now;
@@ -568,7 +568,7 @@ export class Game {
   _nextCalib() {
     this.calib.idx++;
     if (this.calib.idx >= CALIB_STEPS.length) {
-      for (const s of this._calibSeats()) s.phone.calibrated = true;
+      for (const s of this._calibPlayers()) s.phone.calibrated = true;
       this._startTree();
     } else this._calibStep();
   }
@@ -576,7 +576,7 @@ export class Game {
   /** Skip the rest of calibration (the TV's skip button). */
   skipCalibration() {
     if (this.phase !== 'calibrate') return;
-    for (const s of this._calibSeats()) s.phone.calibrated = true;
+    for (const s of this._calibPlayers()) s.phone.calibrated = true;
     this._startTree();
   }
 
@@ -604,7 +604,7 @@ export class Game {
     this.notch = createNotch(this.tree.notchSteps, 'A');
     this.emit({ k: 'tree', def: { kind: this.tree.kind, targetDeg: this.tree.targetDeg }, name: this.tree.name });
     // The work song, at the pair's comfortable tempo.
-    const tempos = Object.values(this.seats).map((s) => s.tempo).filter((x) => x !== null);
+    const tempos = Object.values(this.players).map((s) => s.tempo).filter((x) => x !== null);
     const bpm = songTempo(/** @type {number[]} */ (tempos));
     this.song = { bpm, startH: performance.now() + 1200 };
     // ?nosong: the beat still runs (Grandma needs it) but nothing plays or shows (PLAN §13.1 trial).
@@ -622,14 +622,14 @@ export class Game {
 
   _turn() {
     const lit = this.notch.lit;
-    const s = this.seats[lit];
+    const s = this.players[lit];
     this.room?.toPad(s.num, { t: 'turn', seat: s.num });
     this.emit({ k: 'turn', seat: lit });
     if (s.kind === 'grandma') this.grandmaChopAt = performance.now() + 650;
     if (s.kind === 'bot') this.botChopAt[lit] = performance.now() + 450 + s.botLag;
   }
 
-  /** @param {SeatId} id @param {number} at @param {'soft'|'good'|'strong'} grade */
+  /** @param {PlayerId} id @param {number} at @param {'soft'|'good'|'strong'} grade */
   _onHit(id, at, grade) {
     if (this.phase !== 'notch' || this.held) return;
     const r = notchHit(this.notch, id, at, grade);
@@ -747,8 +747,8 @@ export class Game {
     this.held = false;
     this.emit({ k: 'held', on: false });
     this.emit({ k: 'song-stop' });
-    // A phone that went away mid-game frees its seat in the lobby.
-    for (const s of Object.values(this.seats)) if (s.kind === 'phone' && !s.phone.joined) { s.kind = 'open'; s.phone.motion = 'pending'; s.phone.keys = false; }
+    // A phone that went away mid-game leaves its player open in the lobby.
+    for (const s of Object.values(this.players)) if (s.kind === 'phone' && !s.phone.joined) { s.kind = 'open'; s.phone.motion = 'pending'; s.phone.keys = false; }
     this._setPhase('lobby');
     this.emit({ k: 'camera', mode: 'intro' });
   }
@@ -762,7 +762,7 @@ export class Game {
     this.emit({ k: 'held', on: true });
     this.emit({ k: 'ui', sfx: 'ui-ok' });
     if (this.song) this.emit({ k: 'song-stop' });
-    for (const s of Object.values(this.seats)) this._sendMode(s);
+    for (const s of Object.values(this.players)) this._sendMode(s);
   }
 
   resume() {
@@ -777,7 +777,7 @@ export class Game {
     this.saw.dir = 0;
     this.saw.lastT = NaN;
     this.saw.overSince = NaN;
-    for (const s of Object.values(this.seats)) this._sendMode(s);
+    for (const s of Object.values(this.players)) this._sendMode(s);
     if (this.phase === 'notch') this._later(600, () => this._turn());
   }
 
@@ -799,20 +799,20 @@ export class Game {
     return menuFor({
       phase: this.phase, held: this.held, mode: this.mode, lastTree: this.treeIdx >= TREES.length - 1,
       canStart: this.canStart(),
-      onePhone: this.seats.A.kind === 'phone' && this.seats.B.kind !== 'phone',
-      bOpen: this.seats.B.kind === 'open',
+      onePhone: this.players.A.kind === 'phone' && this.players.B.kind !== 'phone',
+      bOpen: this.players.B.kind === 'open',
     });
   }
 
   /**
    * A menu choice from a phone (or the TV). Only choices on the current menu
    * count, so a stale tap can't do something else.
-   * @param {string} id @param {SeatSlot} [from]
+   * @param {string} id @param {Player} [from]
    */
   menu(id, from) {
     if (!this.menuItems().some((i) => i.id === id)) return;
-    // A phone only speaks for a seat it holds, and the other home's can't navigate this screen.
-    if (from && (from.kind !== 'phone' || (this._remote(from) && hostOnly(id)))) return;
+    // A phone only speaks for its own player, and the other home's can't navigate this screen.
+    if (from && (from.kind !== 'phone' || (this._otherHome(from) && hostOnly(id)))) return;
     switch (id) {
       case 'start': this.start(); break;
       case 'solo': case 'mode-solo': this.setMode('solo'); break;
@@ -840,7 +840,7 @@ export class Game {
     if (key === this._menuKey) return;
     this._menuKey = key;
     // The other home's phone gets the tree's buttons, not the host's navigation.
-    for (const s of Object.values(this.seats)) this.room?.toPad(s.num, { t: 'menu', items: this._remote(s) ? remoteMenu(items) : items });
+    for (const s of Object.values(this.players)) this.room?.toPad(s.num, { t: 'menu', items: this._otherHome(s) ? otherHomeMenu(items) : items });
   }
 
   /**
@@ -870,10 +870,10 @@ export class Game {
     this.phase = p;
     this.phaseAt = performance.now();
     this.emit({ k: 'phase', phase: p });
-    for (const s of Object.values(this.seats)) this._sendMode(s);
+    for (const s of Object.values(this.players)) this._sendMode(s);
   }
 
-  /** What each phone should be doing now. @param {SeatSlot} s @param {any} [extra] */
+  /** What each phone should be doing now. @param {Player} s @param {any} [extra] */
   _sendMode(s, extra = {}) {
     if (!this.room || s.kind !== 'phone') return;
     let mode = 'idle';
@@ -908,8 +908,8 @@ export class Game {
     const pulling = this.phase === 'saw' && !this.held && this.pull && this.cut.bites >= PULL.COACH_BITES;
     this.pullNow = pulling ? this.pull.step(dt) : 0;
 
-    // Keyboard and touch seats write their own samples (hold to pull).
-    for (const s of Object.values(this.seats)) {
+    // Keyboard and touch players write their own samples (hold to pull).
+    for (const s of Object.values(this.players)) {
       if (s.kind !== 'keys') continue;
       const r = s.hold.step(dt, s.keys.pull, beatMs);
       const input = s.keys.touch ? s.keys.thumb : s.keys.left ? -1 : s.keys.right ? 1 : 0;
@@ -918,29 +918,29 @@ export class Game {
     }
 
     // One matched time for every live handle.
-    const live = Object.values(this.seats).filter((s) => s.kind === 'phone' || s.kind === 'keys').map((s) => s.buffer);
+    const live = Object.values(this.players).filter((s) => s.kind === 'phone' || s.kind === 'keys').map((s) => s.buffer);
     const tEval = live.length ? matchedTime(live, now) : now;
     const bp = beatPosAt(tEval);
 
-    /** @type {Record<SeatId, {p:number, v:number, roll:number}>} */
+    /** @type {Record<PlayerId, {p:number, v:number, roll:number}>} */
     const h = /** @type {any} */ ({});
-    for (const s of Object.values(this.seats)) h[s.id] = this._handle(s, tEval, bp, beatMs);
+    for (const s of Object.values(this.players)) h[s.id] = this._handle(s, tEval, bp, beatMs);
     // The blade leans by the average of the two twists (PLAN §4.4). Grandma
     // follows her partner's twist, so solo you steer at full strength.
-    const gSeat = this.seats.A.kind === 'grandma' ? 'A' : this.seats.B.kind === 'grandma' ? 'B' : null;
-    const lean = steerLean(h.A.roll, h.B.roll, gSeat);
+    const grandmaId = this.players.A.kind === 'grandma' ? 'A' : this.players.B.kind === 'grandma' ? 'B' : null;
+    const lean = steerLean(h.A.roll, h.B.roll, grandmaId);
     this.cut.lean = lean;
 
     // Grandma's and the bots' hatchets.
     if (this.phase === 'notch') {
-      if (this.grandmaChopAt && now >= this.grandmaChopAt) { this.grandmaChopAt = 0; const g = this.seats.A.kind === 'grandma' ? 'A' : 'B'; this._onHit(g, now, 'good'); }
-      for (const id of /** @type {SeatId[]} */ (['A', 'B'])) {
+      if (this.grandmaChopAt && now >= this.grandmaChopAt) { this.grandmaChopAt = 0; const g = this.players.A.kind === 'grandma' ? 'A' : 'B'; this._onHit(g, now, 'good'); }
+      for (const id of /** @type {PlayerId[]} */ (['A', 'B'])) {
         if (this.botChopAt[id] && now >= this.botChopAt[id]) { this.botChopAt[id] = 0; this._onHit(id, now, 'good'); }
       }
     }
 
     // A dropped phone pauses the saw (Old Misery waits).
-    const stale = Object.values(this.seats).some((s) => s.kind === 'phone' && s.buffer.isStale(now));
+    const stale = Object.values(this.players).some((s) => s.kind === 'phone' && s.buffer.isStale(now));
     if ((this.phase === 'saw' || this.phase === 'notch') && stale !== this.paused) {
       this.paused = stale;
       if (stale) this.say('partnerGone', 2500);
@@ -970,7 +970,7 @@ export class Game {
       let n = 0;
       for (let t = t0 + SAW_STEP_MS; t <= tSaw + 1e-6 && n < 60 && this.phase === 'saw'; t += SAW_STEP_MS, n++) {
         const b = beatPosAt(t);
-        const a = this._handle(this.seats.A, t, b, beatMs), c = this._handle(this.seats.B, t, b, beatMs);
+        const a = this._handle(this.players.A, t, b, beatMs), c = this._handle(this.players.B, t, b, beatMs);
         const evs = stepSaw(this.saw, { t, pA: a.p, pB: c.p, vA: a.v, vB: c.v, beatMs, beatPos: b });
         for (const ev of evs) this._sawEvent(ev, now);
       }
@@ -989,7 +989,7 @@ export class Game {
       if (k !== this._lastBeat && Number.isFinite(k)) {
         this._lastBeat = k;
         // Their pull ends land on their own beats: A on odd, B on even.
-        for (const s of Object.values(this.seats)) {
+        for (const s of Object.values(this.players)) {
           const mine = s.id === 'A' ? k % 2 === 1 : k % 2 === 0;
           if ((s.kind === 'grandma' || s.kind === 'bot') && mine) this.emit({ k: 'rev', seat: s.id, at: this.song.startH + (k + s.botLag / beatMs) * beatMs, end: 1 });
         }
@@ -1036,14 +1036,14 @@ export class Game {
       hands: { A: r4(h.A.p), B: r4(h.B.p), bp: this.held ? null : this._handBeat(tEval, bp) },
       held: this.held,
       menu: this.menuItems(),
-      seats: this._seatsView(),
-      // Steering: each seat's roll, the tree's pull on keyboard and touch seats.
+      players: this._playersView(),
+      // Steering: each player's roll, the tree's pull on keyboard and touch players.
       rolls: { A: r4(h.A.roll), B: r4(h.B.roll) },
       pull: r4(this.pullNow || 0),
-      pullOn: Object.values(this.seats).some((s) => s.kind === 'keys'),
-      touch: Object.values(this.seats).find((s) => s.kind === 'keys' && s.keys.touch)?.id || null,
+      pullOn: Object.values(this.players).some((s) => s.kind === 'keys'),
+      touch: Object.values(this.players).find((s) => s.kind === 'keys' && s.keys.touch)?.id || null,
       // The first-strokes coach on touch (first tree of the visit only).
-      coach: this.phase === 'saw' && !this.coachDone && this.cut.bites < PULL.COACH_BITES && Object.values(this.seats).some((s) => s.keys.touch),
+      coach: this.phase === 'saw' && !this.coachDone && this.cut.bites < PULL.COACH_BITES && Object.values(this.players).some((s) => s.keys.touch),
     };
     this.view = view;
     this._syncMenu();
@@ -1055,12 +1055,12 @@ export class Game {
     if (this.guests.size && now - this.lastBroadcast >= BROADCAST_MS) {
       this.lastBroadcast = now;
       const { lobby, ...rest } = view;
-      this.room?.toScreens({ t: 'state', h: now, v: { ...rest, lobby: lobby ? { ...lobby, seats: lobby.seats.map((x) => ({ ...x, link: '' })) } : null } });
+      this.room?.toScreens({ t: 'state', h: now, v: { ...rest, lobby: lobby ? { ...lobby, players: lobby.players.map((x) => ({ ...x, link: '' })) } : null } });
     }
     return view;
   }
 
-  /** @param {SeatSlot} s @param {number} t @param {number} bp @param {number} beatMs */
+  /** @param {Player} s @param {number} t @param {number} bp @param {number} beatMs */
   _handle(s, t, bp, beatMs) {
     const sign = s.id === 'A' ? 1 : -1;
     if (s.kind === 'grandma') {
@@ -1120,8 +1120,8 @@ export class Game {
 
   _lobbyView() {
     return {
-      seats: Object.values(this.seats).map((s) => ({
-        id: s.id, kind: s.kind, goose: s.goose, name: GOOSE_NAMES[s.goose], state: this.seatState(s), link: s.link,
+      players: Object.values(this.players).map((s) => ({
+        id: s.id, kind: s.kind, goose: s.goose, name: GOOSE_NAMES[s.goose], state: this.playerState(s), link: s.link,
         home: s.home, motion: s.phone.motion, sim: s.phone.sim, keys: s.phone.keys,
       })),
       mode: this.mode,
@@ -1138,7 +1138,7 @@ export class Game {
     const [title, text] = CALIB_TEXT[key];
     return {
       step, idx: this.calib.idx, count: CALIB_STEPS.length, title, text,
-      seats: Object.values(this.seats).map((s) => ({
+      players: Object.values(this.players).map((s) => ({
         id: s.id, name: GOOSE_NAMES[s.goose], kind: s.kind, status: s.calib[step] || (s.kind === 'phone' ? 'skip' : 'n/a'), lagMs: s.calib.lagMs,
         progress: step === 'saw' && this.calib.stage === 'clicks' ? this.calib.revs[s.id].length + '/' + CLICKS
           : step === 'saw' ? (s.calib.tempo === 'ok' ? 'got it' : s.calib.progress || '') : s.calib.progress || '',
@@ -1147,15 +1147,15 @@ export class Game {
     };
   }
 
-  _seatsView() {
-    return Object.values(this.seats).map((s) => ({ id: s.id, kind: s.kind, goose: s.goose, name: GOOSE_NAMES[s.goose], lagMs: Math.round(s.buffer.lagMs), stale: s.kind === 'phone' && s.buffer.isStale(performance.now()) }));
+  _playersView() {
+    return Object.values(this.players).map((s) => ({ id: s.id, kind: s.kind, goose: s.goose, name: GOOSE_NAMES[s.goose], lagMs: Math.round(s.buffer.lagMs), stale: s.kind === 'phone' && s.buffer.isStale(performance.now()) }));
   }
 
   _logHeader() {
     return {
       at: new Date().toISOString(),
       spike: this.spike,
-      seats: Object.values(this.seats).map((s) => ({ id: s.id, kind: s.kind, phone: s.phone, lagMs: s.buffer.lagMs, tempo: s.tempo, calib: s.calib })),
+      seats: Object.values(this.players).map((s) => ({ id: s.id, kind: s.kind, phone: s.phone, lagMs: s.buffer.lagMs, tempo: s.tempo, calib: s.calib })),
       scores: this.scores,
       saw: SAW,
       frameCols: ['tEval', 'pA', 'pB', 's', 'e', 'beatPos'],

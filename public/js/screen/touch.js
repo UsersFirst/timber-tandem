@@ -2,7 +2,7 @@
 // ============================================================
 // touch — Solo on just your phone (docs/TOUCH-SOLO.md)
 // ============================================================
-// Thumbs on the saw. The pads drive seat A exactly like the keyboard does
+// Thumbs on the saw. The pads drive player A exactly like the keyboard does
 // (game.key → HoldPull), plus analog steering (game.touchSteer). Sideways only.
 //   left thumb   the saw pad: hold to pull, let go when Grandma pulls;
 //                in the notch, tap to chop on your turn
@@ -40,11 +40,11 @@ const HTML = `
 
 export class TouchPads {
   /**
-   * @param {{game: any, seat?: 'A'|'B', onPause?: () => void}} o
+   * @param {{game: any, player?: 'A'|'B', onPause?: () => void}} o
    */
   constructor(o) {
     this.game = o.game;
-    this.seat = o.seat || 'A';
+    this.player = o.player || 'A';
     this.on = false;
     this.el = document.createElement('div');
     this.el.id = 'touch';
@@ -123,15 +123,15 @@ export class TouchPads {
       ev.preventDefault();
       try { this.saw.setPointerCapture(ev.pointerId); } catch { /* synthetic */ }
       this.sawDown = ev.pointerId;
-      if (this.phase === 'notch') { this.game.key(this.seat, 'chop', true); this.saw.classList.add('down'); return; }
-      this.game.key(this.seat, 'pull', true);
+      if (this.phase === 'notch') { this.game.key(this.player, 'chop', true); this.saw.classList.add('down'); return; }
+      this.game.key(this.player, 'pull', true);
       this.saw.classList.add('down');
     });
     const sawUp = (/** @type {PointerEvent} */ ev) => {
       if (ev.pointerId !== this.sawDown) return;
       this.sawDown = null;
       this.saw.classList.remove('down');
-      this.game.key(this.seat, 'pull', false);
+      this.game.key(this.player, 'pull', false);
     };
     this.saw.addEventListener('pointerup', sawUp);
     this.saw.addEventListener('pointercancel', sawUp);
@@ -140,7 +140,7 @@ export class TouchPads {
     const steerAt = (/** @type {PointerEvent} */ ev) => {
       const r = this.track.getBoundingClientRect();
       const x = ((ev.clientX - r.left) / r.width) * 2 - 1;
-      this.game.touchSteer(this.seat, x);
+      this.game.touchSteer(this.player, x);
     };
     this.steer.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
@@ -154,7 +154,7 @@ export class TouchPads {
       if (ev.pointerId !== this.steerId) return;
       this.steerId = null;
       this.steer.classList.remove('down');
-      this.game.touchSteer(this.seat, 0);
+      this.game.touchSteer(this.player, 0);
     };
     this.steer.addEventListener('pointerup', steerUp);
     this.steer.addEventListener('pointercancel', steerUp);
@@ -171,8 +171,8 @@ export class TouchPads {
 
   /** Let go of everything (a phase change, the tab hiding). */
   _release() {
-    if (this.sawDown !== null) { this.sawDown = null; this.saw.classList.remove('down'); this.game.key(this.seat, 'pull', false); }
-    if (this.steerId !== null) { this.steerId = null; this.steer.classList.remove('down'); this.game.touchSteer(this.seat, 0); }
+    if (this.sawDown !== null) { this.sawDown = null; this.saw.classList.remove('down'); this.game.key(this.player, 'pull', false); }
+    if (this.steerId !== null) { this.steerId = null; this.steer.classList.remove('down'); this.game.touchSteer(this.player, 0); }
   }
 
   /** Haptics on game events (Android; iPhone Safari has no vibration). @param {any} ev */
@@ -181,7 +181,7 @@ export class TouchPads {
     try {
       if (ev.k === 'bite') navigator.vibrate(10);
       else if (ev.k === 'tantrum') navigator.vibrate([40, 30, 40]);
-      else if (ev.k === 'hit' && ev.seat === this.seat) navigator.vibrate(15);
+      else if (ev.k === 'hit' && ev.seat === this.player) navigator.vibrate(15);
     } catch { /* blocked */ }
   }
 
@@ -212,12 +212,12 @@ export class TouchPads {
     // you hold from Grandma's beat (even) to yours (odd), then let go.
     const beatMs = v.song ? 60000 / v.song.bpm : 625;
     const bp = v.song ? (nowH - v.song.startH) / beatMs : NaN;
-    const mineOdd = this.seat === 'A';
+    const mineOdd = this.player === 'A';
     const k = Math.floor(bp);
     const holdNow = Number.isFinite(bp) && bp >= 0 && (mineOdd ? k % 2 === 0 : k % 2 === 1);
     const frac = Number.isFinite(bp) && bp >= 0 ? bp - k : 0;
     if (notch) {
-      const mine = v.litFace === this.seat;
+      const mine = v.litFace === this.player;
       this.saw.classList.toggle('lit', mine);
       this.saw.classList.toggle('dim', !mine);
       this.glyph.textContent = '🪓';
@@ -238,7 +238,7 @@ export class TouchPads {
 
     // Steer pad.
     if (saw) {
-      const roll = v.rolls?.[this.seat] ?? 0;
+      const roll = v.rolls?.[this.player] ?? 0;
       const target = (v.targetDeg ?? 0) / MAX_FALL_DEG;
       this.knob.style.left = pct(roll) + '%';
       this.band.style.left = pct(target) + '%';

@@ -6,7 +6,7 @@
 // Pure: no DOM, no clock. The host feeds both handles' stroke positions at
 // one matched time; this returns what the saw did.
 //
-//   p ∈ [-1, +1] per seat, +1 = pulled to that sawyer's belly.
+//   p ∈ [-1, +1] per player, +1 = pulled to that sawyer's belly.
 //   s = (pA - pB) / 2   saw position (drawn), +1 = at A's end
 //   e = (pA + pB) / 2   blade strain: <0 compression (push), >0 tension (tug)
 //
@@ -36,7 +36,7 @@ export const SAW = Object.freeze({
   TANTRUM_COOLDOWN_MS: 900,
 });
 
-/** @typedef {'A'|'B'} Seat */
+/** @typedef {'A'|'B'} PlayerId */
 
 /**
  * @typedef {object} SawState
@@ -61,7 +61,7 @@ export const SAW = Object.freeze({
  * @property {number} travelGood      saw travel with |e| under GREEN
  * @property {number} travelAll
  * @property {number} lastT
- * @property {{A:number,B:number}} blameTime  ms of strain attributed to each seat
+ * @property {{A:number,B:number}} blameTime  ms of strain attributed to each player
  */
 
 /** @returns {SawState} */
@@ -77,10 +77,10 @@ export function createSaw() {
 }
 
 /**
- * Who is making the strain worse: the seat whose hand moves in the direction
+ * Who is making the strain worse: the player whose hand moves in the direction
  * that grows |e| (sign v = sign e). Both? The faster one. Pure.
  * @param {number} e @param {number} vA @param {number} vB
- * @returns {Seat|null}
+ * @returns {PlayerId|null}
  */
 export function blameOf(e, vA, vB) {
   if (Math.abs(e) < 1e-6) return null;
@@ -96,7 +96,7 @@ export function blameOf(e, vA, vB) {
  * moving the way that makes the strain worse. Being off the beat is shown
  * separately, on the beat strip, not as blame.
  * @param {SawInput} input @param {number} pA @param {number} pB @param {number} e
- * @returns {Seat|null}
+ * @returns {PlayerId|null}
  */
 export function whoStrains(input, pA, pB, e) {
   void pA; void pB;
@@ -124,8 +124,8 @@ export function zoneOf(e) {
  * @typedef {{type:'bite', t:number, streak:number}
  *   | {type:'chatter', t:number}
  *   | {type:'bind', t:number, kind:'push'|'tug'}
- *   | {type:'tantrum', t:number, kind:'push'|'tug', blame:Seat|null}
- *   | {type:'stroke', t:number, toward:Seat}} SawEvent
+ *   | {type:'tantrum', t:number, kind:'push'|'tug', blame:PlayerId|null}
+ *   | {type:'stroke', t:number, toward:PlayerId}} SawEvent
  */
 
 /**

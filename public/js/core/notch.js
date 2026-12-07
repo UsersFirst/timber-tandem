@@ -9,7 +9,7 @@
 // hitting at the same moment is a comic clang. Spamming does nothing.
 // ============================================================
 
-/** @typedef {'A'|'B'} Seat */
+/** @typedef {'A'|'B'} PlayerId */
 
 export const NOTCH = Object.freeze({
   /** Hits within this window of each other, by both, clang. */
@@ -20,35 +20,35 @@ export const NOTCH = Object.freeze({
  * @typedef {object} NotchState
  * @property {number} steps      needed
  * @property {number} done
- * @property {Seat} lit
+ * @property {PlayerId} lit
  * @property {{A:number,B:number}} lastHit
  * @property {{A:number,B:number}} good
  * @property {number} chips
  * @property {number} clangs
  */
 
-/** @param {number} steps @param {Seat} [first] @returns {NotchState} */
+/** @param {number} steps @param {PlayerId} [first] @returns {NotchState} */
 export function createNotch(steps, first = 'A') {
   return { steps, done: 0, lit: first, lastHit: { A: -Infinity, B: -Infinity }, good: { A: 0, B: 0 }, chips: 0, clangs: 0 };
 }
 
 /**
- * @param {NotchState} st @param {Seat} seat @param {number} t
+ * @param {NotchState} st @param {PlayerId} player @param {number} t
  * @param {'soft'|'good'|'strong'} grade
- * @returns {{kind:'open'|'chip'|'glance'|'clang'|'done', seat:Seat, lit:Seat}}
+ * @returns {{kind:'open'|'chip'|'glance'|'clang'|'done', player:PlayerId, lit:PlayerId}}
  */
-export function notchHit(st, seat, t, grade) {
-  const other = seat === 'A' ? 'B' : 'A';
+export function notchHit(st, player, t, grade) {
+  const other = player === 'A' ? 'B' : 'A';
   const clang = Math.abs(t - st.lastHit[other]) < NOTCH.CLANG_MS;
-  st.lastHit[seat] = t;
-  if (st.done >= st.steps) return { kind: 'chip', seat, lit: st.lit };
-  if (clang) { st.clangs++; return { kind: 'clang', seat, lit: st.lit }; }
-  if (seat !== st.lit) { st.chips++; return { kind: 'chip', seat, lit: st.lit }; }
-  if (grade === 'soft') return { kind: 'glance', seat, lit: st.lit };
+  st.lastHit[player] = t;
+  if (st.done >= st.steps) return { kind: 'chip', player, lit: st.lit };
+  if (clang) { st.clangs++; return { kind: 'clang', player, lit: st.lit }; }
+  if (player !== st.lit) { st.chips++; return { kind: 'chip', player, lit: st.lit }; }
+  if (grade === 'soft') return { kind: 'glance', player, lit: st.lit };
   st.done++;
-  st.good[seat]++;
+  st.good[player]++;
   st.lit = other;
-  return { kind: st.done >= st.steps ? 'done' : 'open', seat, lit: st.lit };
+  return { kind: st.done >= st.steps ? 'done' : 'open', player, lit: st.lit };
 }
 
 /** @param {NotchState} st */
