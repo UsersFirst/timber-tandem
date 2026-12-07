@@ -4,6 +4,9 @@
 // Maintained by tools/ui-kit/new-element.mjs — one entry per element.
 
 // uf:elements-imports
+import type { UfAchievementSheet } from './elements/uf-achievement-sheet.js';
+import type { UfAchievementDetail } from './elements/uf-achievement-detail.js';
+import type { UfAchievementGrid } from './elements/uf-achievement-grid.js';
 import type { UfPips } from './elements/uf-pips.js';
 import type { UfPlayerCard } from './elements/uf-player-card.js';
 import type { UfAchievement } from './elements/uf-achievement.js';
@@ -20,7 +23,9 @@ import type { UfControllerRoster } from './elements/uf-controller-roster.js';
 import type { UfTeam } from './elements/uf-team.js';
 import type { UfControllerGlyph } from './elements/uf-controller-glyph.js';
 import type { UfChip } from './elements/uf-chip.js';
+import type { UfPlayerController } from './elements/uf-player-controller.js';
 import type { UfSeat } from './elements/uf-seat.js';
+import type { UfPerson } from './elements/uf-person.js';
 import type { UfFlow } from './elements/uf-flow.js';
 import type { UfStep } from './elements/uf-step.js';
 import type { UfButton } from './elements/uf-button.js';
@@ -28,6 +33,9 @@ import type { UfButton } from './elements/uf-button.js';
 declare global {
   interface HTMLElementTagNameMap {
     // uf:elements-map
+    'uf-achievement-sheet': UfAchievementSheet;
+    'uf-achievement-detail': UfAchievementDetail;
+    'uf-achievement-grid': UfAchievementGrid;
     'uf-pips': UfPips;
     'uf-player-card': UfPlayerCard;
     'uf-achievement': UfAchievement;
@@ -44,7 +52,10 @@ declare global {
     'uf-team': UfTeam;
     'uf-controller-glyph': UfControllerGlyph;
     'uf-chip': UfChip;
+    'uf-player-controller': UfPlayerController;
+    /** @deprecated Use 'uf-player-controller'. */
     'uf-seat': UfSeat;
+    'uf-person': UfPerson;
     'uf-flow': UfFlow;
     'uf-step': UfStep;
     'uf-button': UfButton;

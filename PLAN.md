@@ -60,7 +60,7 @@ Around the saw sit small-swing **hatchet** work, wedges, heaving and planting. L
 | Gyro gamepads, PlayerControllerSlots, device identity, drift-free gravity roll | `@usersfirst/controller-core` (`manager.js`, `device-identity.js`, `gravity-roll.js`), WebHID drivers | tandemonium-controller-lab |
 | WebXR on Quest: hands, controllers, grab, emulator testing | IWSDK app patterns, hand grab, multiplayer relay | SandQuest; Tandemonium `/vr/` (#425/#426) |
 | Victorian geese, outfits, Grandma's | Goose models and outfits, the Grandma's level | Tandemonium, tandemonium-claude-3d |
-| Lobby, player navigator, UI kit | `@usersfirst/ui` (`uf-flow`, `uf-step`, `uf-seat`), player navigator | tandemonium-controller-lab (being upgraded in the current UI review) |
+| Lobby, player navigator, UI kit | `@usersfirst/ui` (`uf-flow`, `uf-step`, `uf-player-controller`), player navigator | tandemonium-controller-lab (being upgraded in the current UI review) |
 | Discord Activity shell | Worker + Discord SDK | discord-activity-dice / -roulette |
 | Device identity without accounts | D1 `device_id` | Tandemonium |
 
@@ -480,7 +480,7 @@ Overcooked's fun is running around a kitchen and ferrying ingredients between st
 | Device identity, controller inventory | Lab `controller-core` (`device-identity.js`, `controller-inventory.js`) | Coming back as the same player after a drop-out |
 | Drift-free roll from gravity | Lab `controller-core` (`gravity-roll.js`) | Steering twist (§4.4), Heave and the wedge band |
 | Gyro pads over WebHID | Lab `controller-core` drivers | The pad path (§4.7) |
-| Lobby, players, screen flow | Lab `@usersfirst/ui` (`uf-flow`, `uf-step`, `uf-seat`, `uf-button`), plus the player navigator | Lobby, choosing a handle, Room step |
+| Lobby, players, screen flow | Lab `@usersfirst/ui` (`uf-flow`, `uf-step`, `uf-player-controller`, `uf-button`), plus the player navigator | Lobby, choosing a handle, Room step |
 | Rooms, join by code and QR, peer-to-peer with relay fallback, fast lane and jitter buffer | `RoomTransport` (the `@usersfirst/room` seam, #318, #390), **moving from Tandemonium into the lab** | Online duo, crew vs. crew, online Shifts |
 | One host simulation | Tandemonium's captain/stoker model (`SharedPedalController`) | The host runs the saw; the partner sends strokes |
 | Timing tolerance | Tandemonium's 250 ms beat window | Green line and stroke timing tuned the same way, from play |

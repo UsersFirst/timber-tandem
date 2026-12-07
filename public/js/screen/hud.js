@@ -624,10 +624,10 @@ export class Hud {
         foot += `<uf-button data-action="grandma" data-arg="on" label="Saw with Grandma instead" variant="primary" size="sm"></uf-button>`;
       }
       const badge = !mine && (mode === 'online' || !host) ? 'OTHER HOME' : '';
-      // The player's card is the lab's <uf-seat> (hint is HTML: escaped once for
+      // The player's card is the lab's <uf-player-controller> (hint is HTML: escaped once for
       // the attribute, once for the hint); what connecting needs sits under it.
       return `<section class="handle${state === 'ready' ? ' ready' : ''}" style="--player:${color}">
-        <uf-seat seat="${s.id === 'A' ? 'Left handle' : 'Right handle'}" who="${esc(s.name)}" hint="${esc(esc(status))}" state="${state}" tone="${s.id === 'A' ? 'team-a' : 'team-b'}" badge="${badge}"></uf-seat>
+        <uf-player-controller position="${s.id === 'A' ? 'Left handle' : 'Right handle'}" who="${esc(s.name)}" hint="${esc(esc(status))}" state="${state}" tone="${s.id === 'A' ? 'team-a' : 'team-b'}" badge="${badge}"></uf-player-controller>
         <div class="handle-body">${body}</div>${foot ? `<div class="player-opts">${foot}</div>` : ''}
       </section>`;
     }).join('');
