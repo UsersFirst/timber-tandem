@@ -77,12 +77,12 @@
   #lobby { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1180px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 26px 28px; }
   #lobby h1 { margin: 0 0 4px; font-family: var(--serif); font-weight: 400; font-size: clamp(26px, 2.6vw, 38px); }
   #lobby-players { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
-  /* A handle: the lab's <uf-seat> on top, what connecting needs (QR, code, buttons) under it. */
+  /* A handle: the lab's <uf-player-controller> on top, what connecting needs (QR, code, buttons) under it. */
   .handle { border-radius: 18px; padding: 14px; background: color-mix(in srgb, var(--player) 10%, #2a1d14); border: 2px solid color-mix(in srgb, var(--player) 45%, transparent); display: flex; flex-direction: column; gap: 10px; min-height: 320px; }
   .handle.ready { box-shadow: 0 0 0 1px color-mix(in srgb, var(--player) 70%, transparent), 0 0 28px -6px color-mix(in srgb, var(--player) 60%, transparent); }
-  .handle uf-seat { width: 100%; }
-  .handle uf-seat .uf-seat__who { font-family: var(--serif); font-weight: 400; font-size: clamp(22px, 2vw, 28px); }
-  .handle uf-seat .uf-seat__dev { font-size: 16px; color: var(--ink); }
+  .handle uf-player-controller { width: 100%; }
+  .handle uf-player-controller .uf-player-controller__who { font-family: var(--serif); font-weight: 400; font-size: clamp(22px, 2vw, 28px); }
+  .handle uf-player-controller .uf-player-controller__dev { font-size: 16px; color: var(--ink); }
   .handle-body { flex: 1; display: grid; place-content: center; text-align: center; gap: 8px; }
   .handle-body:empty { display: none; }
   .player-opts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
