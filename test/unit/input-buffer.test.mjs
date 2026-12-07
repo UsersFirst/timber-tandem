@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SeatBuffer, matchedTime, HoldPull, BUFFER } from '../../public/js/core/input-buffer.js';
+import { PlayerBuffer, matchedTime, HoldPull, BUFFER } from '../../public/js/core/input-buffer.js';
 import { createSaw, stepSaw, targetS } from '../../public/js/core/saw-model.js';
 
 const DT = 1000 / 60;
 const BEAT = 600;
 
 test('interpolates and holds at the ends', () => {
-  const b = new SeatBuffer();
+  const b = new PlayerBuffer();
   b.push({ t: 100, p: 0, v: 0, roll: 0, flags: 1 }, 100);
   b.push({ t: 200, p: 1, v: 0, roll: 0.5, flags: 1 }, 200);
   assert.equal(b.at(150).p, 0.5);
@@ -17,13 +17,13 @@ test('interpolates and holds at the ends', () => {
 });
 
 test('out-of-order samples are inserted in place', () => {
-  const b = new SeatBuffer();
+  const b = new PlayerBuffer();
   for (const t of [100, 300, 200]) b.push({ t, p: t / 100, v: 0, roll: 0, flags: 1 }, t);
   assert.deepEqual(b.samples.map((s) => s.t), [100, 200, 300]);
 });
 
-test('matched time = the newest time every live seat has reached', () => {
-  const a = new SeatBuffer(), b = new SeatBuffer();
+test('matched time = the newest time every live player has reached', () => {
+  const a = new PlayerBuffer(), b = new PlayerBuffer();
   a.push({ t: 1000, p: 0, v: 0, roll: 0, flags: 1 }, 1000);
   b.push({ t: 940, p: 0, v: 0, roll: 0, flags: 1 }, 1000);
   assert.equal(matchedTime([a, b], 1050), 940);
@@ -35,7 +35,7 @@ test('skew between devices is removed by matched time + calibrated lag', () => {
   // lag) and arrive 60 ms later than A's. Without correction this is ~0.12
   // false strain at 100 BPM (PLAN §4.3); with it, the saw sees a clean pair.
   const run = (lagB) => {
-    const A = new SeatBuffer(), B = new SeatBuffer();
+    const A = new PlayerBuffer(), B = new PlayerBuffer();
     B.lagMs = lagB;
     const saw = createSaw();
     let maxE = 0;

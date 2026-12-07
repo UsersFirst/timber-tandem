@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { softSprite } from './environment.js';
 
-/** @typedef {'A'|'B'} Seat */
+/** @typedef {'A'|'B'} PlayerId */
 
 const CURSES = ['#@%!', '&*$#!', '@#!!', '%$#@&!', 'GRRR!', '#!@?!'];
 
@@ -163,30 +163,30 @@ function easeOutBack(x) {
  * @property {{A: import('./geese.js').Goose|null, B: import('./geese.js').Goose|null}} geese
  * @property {{A: string|null, B: string|null}} cast
  * @property {(atSec: number, fn: () => void) => void} later   run fn this many seconds from now (scene time)
- * @property {(seat: Seat, sec: number) => void} flail          the seat's far hand lets go of the handle and flaps
+ * @property {(player: PlayerId, sec: number) => void} flail          the player's far hand lets go of the handle and flaps
  * @property {(amount: number) => void} kickCamera
  */
 
 /**
  * The geese's side of a tantrum. The saw and the fx are kicked by the scene.
- * @param {TantrumStage} st @param {Seat|null} blame @param {'push'|'tug'} kind @param {boolean} [small] a repeat: a smaller take
+ * @param {TantrumStage} st @param {PlayerId|null} blame @param {'push'|'tug'} kind @param {boolean} [small] a repeat: a smaller take
  */
 export function geeseTantrum(st, blame, kind, small = false) {
-  const seats = /** @type {Seat[]} */ (['A', 'B']);
+  const players = /** @type {PlayerId[]} */ (['A', 'B']);
   // Which way the camera is for each goose, in its own frame (A faces +x,
   // so the camera at +z is on its right; B faces −x, camera on its left).
   const toCam = { A: -1, B: 1 };
-  const hit = blame ? [blame] : seats;
+  const hit = blame ? [blame] : players;
   const other = blame ? (blame === 'A' ? 'B' : 'A') : null;
 
-  for (const seat of seats) {
-    const g = st.geese[seat];
+  for (const player of players) {
+    const g = st.geese[player];
     if (!g) continue;
     const R = g.react;
-    const isHit = hit.includes(seat);
+    const isHit = hit.includes(player);
     // Back-to-back tantrums get a smaller take, so a rough patch stays funny.
     const k = (isHit ? 1 : 0.45) * (small ? 0.6 : 1);
-    const grandma = st.cast[seat] === 'grandma';
+    const grandma = st.cast[player] === 'grandma';
     if (kind === 'push') {
       // The pusher is kicked back by the buckling blade; the partner flinches.
       R.lean.kick(-13 * k);
@@ -201,11 +201,11 @@ export function geeseTantrum(st, blame, kind, small = false) {
       st.later(0.07, () => { R.lean.kick(15 * k); R.neck.kick(20 * k); R.shove.kick(2.4 * k); R.hop.kick(0.8 * k); });
     }
     R.fluff.nudge(0.16 * k);
-    R.tail.kick(22 * k * (seat === 'A' ? 1 : -1));
-    R.tilt.kick((seat === 'A' ? 4 : -4) * k);
+    R.tail.kick(22 * k * (player === 'A' ? 1 : -1));
+    R.tilt.kick((player === 'A' ? 4 : -4) * k);
     if ((!grandma || isHit) && !small) {
       g.popHat(isHit ? 2.7 : 1.5);
-      R.hatSpin.kick((seat === 'A' ? 9 : -9) * k);
+      R.hatSpin.kick((player === 'A' ? 9 : -9) * k);
     }
     if (kind === 'tug' && !grandma) {
       // A tug-of-war: nobody lets go. Yanked in, snapped back, then a honking
@@ -221,7 +221,7 @@ export function geeseTantrum(st, blame, kind, small = false) {
       // SQUAWK, and one wing loses the handle.
       R.jaw.target = 1;
       st.later(0.42, () => { R.jaw.target = 0; });
-      st.flail(seat, small ? 0.45 : 0.6);
+      st.flail(player, small ? 0.45 : 0.6);
       // Shake it off.
       st.later(0.5, () => R.look.kick(11));
       st.later(0.61, () => R.look.kick(-19));
@@ -232,7 +232,7 @@ export function geeseTantrum(st, blame, kind, small = false) {
     } else if (grandma) {
       // Grandma doesn't flap. She draws herself up, peers over her
       // spectacles (head down, tilted) and shakes her head: tut-tut.
-      st.later(0.3, () => { R.lean.target = -0.12; R.neck.target = 0.32; R.tilt.target = 0.22 * toCam[seat]; });
+      st.later(0.3, () => { R.lean.target = -0.12; R.neck.target = 0.32; R.tilt.target = 0.22 * toCam[player]; });
       st.later(0.45, () => R.look.kick(8));
       st.later(0.7, () => R.look.kick(-14));
       st.later(0.95, () => R.look.kick(12));
@@ -241,7 +241,7 @@ export function geeseTantrum(st, blame, kind, small = false) {
     } else {
       // The take to camera: a flat look at the audience, chin tucked,
       // head cocked, one dry honk.
-      st.later(0.3, () => { R.look.target = 1.05 * toCam[seat]; R.neck.target = -0.18; R.lean.target = -0.08; R.tilt.target = -0.18 * toCam[seat]; });
+      st.later(0.3, () => { R.look.target = 1.05 * toCam[player]; R.neck.target = -0.18; R.lean.target = -0.08; R.tilt.target = -0.18 * toCam[player]; });
       st.later(0.42, () => { R.jaw.target = 0.4; });
       st.later(0.58, () => { R.jaw.target = 0; });
       st.later(1.1, () => { R.look.target = 0; R.neck.target = 0; R.lean.target = 0; R.tilt.target = 0; });

@@ -5,10 +5,10 @@
 // One Durable Object (TimberRoom) per room code. Roles:
 //   host     the screen that runs the saw (claims the room with ?k=<host key>)
 //   screen   a second home's screen (online duo), joins with the code
-//   pad-1..4 phones, paired with a per-seat secret the host registers
+//   pad-1..4 phones, each connected with its player's secret, which the host registers
 //
 // Routing (pure, routeMessage):
-//   pad    -> host    binary sample frames, prefixed with the seat byte;
+//   pad    -> host    binary sample frames, prefixed with the player's number;
 //                     JSON wrapped {t:'from-pad', seat, msg}
 //   screen -> host    JSON wrapped {t:'from-screen', id, msg}
 //   host   -> pads    {t:'to-pad', seat?, msg}          (no seat = every pad)
@@ -16,12 +16,15 @@
 //   relay  -> host    {t:'pad-joined'|'pad-left', seat} · {t:'screen-joined'|'screen-left', id}
 //   relay  -> others  {t:'host-ready'|'host-left'|'waiting'}
 //
-// Pairing follows Tandemonium's pad relay (#421): the host registers
-// SHA-256(secret) per seat with {t:'allow', seat, hash}; the secret travels in
+// Connecting a phone follows Tandemonium's pad relay (#421): the host registers
+// SHA-256(secret) per player with {t:'allow', seat, hash}; the secret travels in
 // the link's #fragment, never to the site.
+//
+// On the wire, `seat` is the player's number (1-4); the name is kept as it is
+// (core/protocol.js).
 // ============================================================
 
-import { parseRole, seatOfRole, isValidCode, sha256hex, MAX_SEATS } from '../public/js/core/protocol.js';
+import { parseRole, playerNumberOfRole, isValidCode, sha256hex, MAX_PLAYERS } from '../public/js/core/protocol.js';
 
 const ROOM_TTL_MS = 30 * 60 * 1000;
 const MAX_FRAME_BYTES = 128;
@@ -44,13 +47,13 @@ export function routeMessage(role, message) {
     try { m = JSON.parse(message); } catch { return null; }
     if (!m || typeof m !== 'object') return null;
     if (m.t === 'allow') {
-      const seat = Number(m.seat);
-      if (!(seat >= 1 && seat <= MAX_SEATS) || typeof m.hash !== 'string' || !/^[0-9a-f]{64}$/.test(m.hash)) return null;
-      return { allow: { seat, hash: m.hash } };
+      const playerNumber = Number(m.seat);
+      if (!(playerNumber >= 1 && playerNumber <= MAX_PLAYERS) || typeof m.hash !== 'string' || !/^[0-9a-f]{64}$/.test(m.hash)) return null;
+      return { allow: { playerNumber, hash: m.hash } };
     }
     if (m.t === 'to-pad') {
-      const seats = m.seat ? [Number(m.seat)] : [1, 2, 3, 4];
-      return { to: seats.filter((s) => s >= 1 && s <= MAX_SEATS).map((s) => 'pad-' + s), data: JSON.stringify(m.msg ?? null) };
+      const numbers = m.seat ? [Number(m.seat)] : [1, 2, 3, 4];
+      return { to: numbers.filter((s) => s >= 1 && s <= MAX_PLAYERS).map((s) => 'pad-' + s), data: JSON.stringify(m.msg ?? null) };
     }
     if (m.t === 'to-screen') {
       return { toScreens: typeof m.id === 'string' ? m.id : '*', data: JSON.stringify(m.msg ?? null) };
@@ -65,18 +68,18 @@ export function routeMessage(role, message) {
     try { msg = JSON.parse(message); } catch { return null; }
     return { to: ['host'], data: JSON.stringify({ t: 'from-screen', id: role.slice(7), msg }) };
   }
-  const seat = seatOfRole(role);
-  if (!seat) return null;
+  const playerNumber = playerNumberOfRole(role);
+  if (!playerNumber) return null;
   if (typeof message === 'string') {
     if (message.length > MAX_TEXT) return null;
     let msg;
     try { msg = JSON.parse(message); } catch { return null; }
-    return { to: ['host'], data: JSON.stringify({ t: 'from-pad', seat, msg }) };
+    return { to: ['host'], data: JSON.stringify({ t: 'from-pad', seat: playerNumber, msg }) };
   }
   const bytes = message instanceof Uint8Array ? message : new Uint8Array(message);
   if (bytes.length === 0 || bytes.length > MAX_FRAME_BYTES) return null;
   const out = new Uint8Array(bytes.length + 1);
-  out[0] = seat;
+  out[0] = playerNumber;
   out.set(bytes, 1);
   return { to: ['host'], data: out };
 }
@@ -138,8 +141,8 @@ export class TimberRoom {
       if ((await this.state.storage.get('kicked:' + id))) return new Response('Removed by host', { status: 403 });
       tag = 'screen:' + id;
     } else {
-      const allowed = await this.state.storage.get('allow:' + seatOfRole(role));
-      if (!(await secretMatches(url.searchParams.get('k'), allowed))) return new Response('Not paired', { status: 403 });
+      const allowed = await this.state.storage.get('allow:' + playerNumberOfRole(role));
+      if (!(await secretMatches(url.searchParams.get('k'), allowed))) return new Response('Link not valid', { status: 403 });
     }
     if (!upgrade) return new Response('Expected WebSocket', { status: 426 });
 
@@ -156,13 +159,13 @@ export class TimberRoom {
     if (tag === 'host') {
       for (const w of this.state.getWebSockets()) {
         const t = this.state.getTags(w)[0];
-        if (t.startsWith('pad-')) { this._send(server, { t: 'pad-joined', seat: seatOfRole(t) }); this._send(w, { t: 'host-ready' }); }
+        if (t.startsWith('pad-')) { this._send(server, { t: 'pad-joined', seat: playerNumberOfRole(t) }); this._send(w, { t: 'host-ready' }); }
         if (t.startsWith('screen:')) { this._send(server, { t: 'screen-joined', id: t.slice(7) }); this._send(w, { t: 'host-ready' }); }
       }
     } else {
       const hosts = this.state.getWebSockets('host');
       this._send(server, { t: hosts.length ? 'host-ready' : 'waiting' });
-      const note = tag.startsWith('screen:') ? { t: 'screen-joined', id: tag.slice(7) } : { t: 'pad-joined', seat: seatOfRole(tag) };
+      const note = tag.startsWith('screen:') ? { t: 'screen-joined', id: tag.slice(7) } : { t: 'pad-joined', seat: playerNumberOfRole(tag) };
       for (const h of hosts) this._send(h, note);
     }
     return new Response(null, { status: 101, webSocket: client });
@@ -174,10 +177,10 @@ export class TimberRoom {
     const r = routeMessage(role, message);
     if (!r) return;
     if (r.allow) {
-      const key = 'allow:' + r.allow.seat;
+      const key = 'allow:' + r.allow.playerNumber;
       if ((await this.state.storage.get(key)) === r.allow.hash) return;
       await this.state.storage.put(key, r.allow.hash);
-      for (const p of this.state.getWebSockets('pad-' + r.allow.seat)) {
+      for (const p of this.state.getWebSockets('pad-' + r.allow.playerNumber)) {
         try { p.close(4001, 'new link'); } catch { /* closed */ }
       }
       return;
@@ -220,7 +223,7 @@ export class TimberRoom {
     if (tag === 'host') {
       for (const w of this.state.getWebSockets()) if (w !== ws) this._send(w, { t: 'host-left' });
     } else {
-      const note = tag.startsWith('screen:') ? { t: 'screen-left', id: tag.slice(7) } : { t: 'pad-left', seat: seatOfRole(tag) };
+      const note = tag.startsWith('screen:') ? { t: 'screen-left', id: tag.slice(7) } : { t: 'pad-left', seat: playerNumberOfRole(tag) };
       for (const h of this.state.getWebSockets('host')) this._send(h, note);
     }
   }

@@ -308,7 +308,7 @@ export class FellingTree {
     return n;
   }
 
-  /** Glow the notch face on a player's turn, in their seat colour. @param {number|null} color @param {number} pulse 0..1 */
+  /** Glow the notch face on a player's turn, in their colour. @param {number|null} color @param {number} pulse 0..1 */
   setLit(color, pulse = 1) {
     this.notchMat.emissive.setHex(color ?? 0x000000);
     this.notchMat.emissiveIntensity = color == null ? 0 : 0.45 + 0.55 * pulse;

@@ -68,7 +68,7 @@ export class Presenter {
   event(ev) {
     this.hud.event(ev);
     const a = this.audio, sc = this.scene;
-    const pan = (seat) => (seat === 'A' ? -0.5 : seat === 'B' ? 0.5 : 0);
+    const pan = (player) => (player === 'A' ? -0.5 : player === 'B' ? 0.5 : 0);
     switch (ev.k) {
       case 'cast':
         this.cast = ev.cast;

@@ -92,7 +92,7 @@ async function demo() {
   Object.assign(view, { phase: 'idle', s: 0, e: 0, cutFrac: 0, notchFrac: 0, lean: 0, litFace: null, blame: null, zone: 'green' });
   sc.setCamera('intro'); await sleep(2500);
   view.phase = 'notch'; sc.setCamera('notch'); await sleep(1800);
-  for (let i = 0; i < 6; i++) { const seat = i % 2 ? 'B' : 'A'; view.litFace = seat; await sleep(450); sc.hit(seat, 'tok'); await sleep(250); view.notchFrac = (i + 1) / 6; }
+  for (let i = 0; i < 6; i++) { const player = i % 2 ? 'B' : 'A'; view.litFace = player; await sleep(450); sc.hit(player, 'tok'); await sleep(250); view.notchFrac = (i + 1) / 6; }
   view.litFace = null;
   view.phase = 'saw'; sc.setCamera('saw'); await sleep(1500);
   const beat = 600; const t0 = performance.now(); let lastSign = 0; let bites = 0;

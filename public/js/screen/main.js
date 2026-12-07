@@ -5,7 +5,7 @@
 // Main menu: Solo (you + Grandma), Two players (one screen), Online duo
 // (host here, or join with a code), How to play. Picking a mode starts
 // hosting on this screen; the room opens once and stays open, so going back
-// to the menu and picking again keeps every paired phone.
+// to the menu and picking again keeps every connected phone.
 // URL shortcuts: ?host[=solo|couch|online] hosts straight away (plain ?host
 // is the couch lobby, as before); ?join=CODE joins another home.
 // ============================================================
@@ -167,10 +167,10 @@ async function startHost(mode) {
   role = 'host';
   document.documentElement.dataset.role = 'host';
   const room = new RoomHost({
-    onSamples: (seat, s, at) => g.onSamples(seat, s, at),
-    onPadMsg: (seat, m) => g.onPadMsg(seat, m),
-    onPadJoined: (seat) => g.onPadJoined(seat),
-    onPadLeft: (seat) => g.onPadLeft(seat),
+    onSamples: (playerNumber, s, at) => g.onSamples(playerNumber, s, at),
+    onPadMsg: (playerNumber, m) => g.onPadMsg(playerNumber, m),
+    onPadJoined: (playerNumber) => g.onPadJoined(playerNumber),
+    onPadLeft: (playerNumber) => g.onPadLeft(playerNumber),
     onScreenJoined: (id) => g.onScreenJoined(id),
     onScreenLeft: (id) => g.onScreenLeft(id),
     onScreenMsg: () => {},
@@ -189,7 +189,7 @@ async function startHost(mode) {
   /** @type {any} */ (window).__game = g;
   await presenter.unlockAudio();
   room.open();
-  presenter.event({ k: 'cast', cast: { A: g.seats.A.goose, B: g.seats.B.goose } });
+  presenter.event({ k: 'cast', cast: { A: g.players.A.goose, B: g.players.B.goose } });
   presenter.event({ k: 'camera', mode: 'intro' });
   presenter.event({ k: 'tree', def: { kind: 'small', targetDeg: 8 }, name: '' });
   presenter.event({ k: 'phase', phase: 'lobby' });
@@ -331,7 +331,7 @@ async function startGuest(codeIn) {
           break;
         case 'pair':
           if (presenter) {
-            // A new link for seat B (the host changed modes): a keyboard on the old one stops.
+            // A new link for player B (the host changed modes): a keyboard on the old one stops.
             if (presenter.hud.guestLink && presenter.hud.guestLink !== m.link && keys) { keys.stop(); keys = null; presenter.hud.guestKeys = 'off'; }
             presenter.hud.guestLink = m.link;
             presenter.hud.lastLobby = '';

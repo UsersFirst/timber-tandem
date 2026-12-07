@@ -37,7 +37,7 @@ Around the saw sit small-swing **hatchet** work, wedges, heaving and planting. L
   - **Web-first:** housetandem.com click-to-play, with one big screen and phones as controllers (the Jackbox model).
   - **Gyro pads:** desktop Chromium, through the controller-lab.
   - **VR:** Quest, via WebXR/IWSDK (§11), the same stack as SandQuest and Tandemonium VR.
-  - **Discord Activity:** using the phone-in-its-own-browser pairing.
+  - **Discord Activity:** using a phone connected in its own browser.
 - **Players:** 2 is the core. 3–4 play in Shifts.
 - **Multiplayer without a headset (§10):** couch co-op, plus online duo across two homes using Tandemonium's captain/stoker model, both from the first toy. Then couch versus, ghost races (async versus), online crew vs. crew and online Shifts.
 - **Business role:** a House Tandem brand extension and source of clips, sharing Tandemonium's geese and Grandma. Revenue only if it reaches Steam (§14).
@@ -53,14 +53,14 @@ Around the saw sit small-swing **hatchet** work, wedges, heaving and planting. L
 
 | Need | Already built | Where |
 |---|---|---|
-| Phone as controller, QR pairing, relay (~34 ms measured) | Pad relay Worker + Durable Object; **moving into the controller lab** as a package with game plugins (§10.7) | Tandemonium #421/#422 (`worker/pad-relay.js`, `js/remote/*`) → lab |
+| Phone as controller, connecting by QR, relay (~34 ms measured) | Pad relay Worker + Durable Object; **moving into the controller lab** as a package with game plugins (§10.7) | Tandemonium #421/#422 (`worker/pad-relay.js`, `js/remote/*`) → lab |
 | Online co-op across homes: rooms, peer-to-peer with relay fallback, host authority, jitter buffer | `RoomTransport` + captain/stoker model; room and join logic **moving into the controller lab** | Tandemonium (`js/net/room-transport.js`, `shared-pedal-controller.js`, #318, #390) → lab |
 | Per-phone motion calibration and soft/good/strong grading | `MotionProfile`, `/calibrate` | discord-activity-roulette (`src/input/profile.ts`) |
 | Eyes-free teaching: voice coach, tones, demo animations | `/practice`, `coach.ts`, `feedback.ts` | discord-activity-roulette |
-| Gyro gamepads, player slots, device identity, drift-free gravity roll | `@usersfirst/controller-core` (`manager.js`, `device-identity.js`, `gravity-roll.js`), WebHID drivers | tandemonium-controller-lab |
+| Gyro gamepads, PlayerControllerSlots, device identity, drift-free gravity roll | `@usersfirst/controller-core` (`manager.js`, `device-identity.js`, `gravity-roll.js`), WebHID drivers | tandemonium-controller-lab |
 | WebXR on Quest: hands, controllers, grab, emulator testing | IWSDK app patterns, hand grab, multiplayer relay | SandQuest; Tandemonium `/vr/` (#425/#426) |
 | Victorian geese, outfits, Grandma's | Goose models and outfits, the Grandma's level | Tandemonium, tandemonium-claude-3d |
-| Lobby, seat select, UI kit | `@usersfirst/ui` (`uf-flow`, `uf-step`, `uf-seat`), seat-select navigator | tandemonium-controller-lab (being upgraded in the current UI review) |
+| Lobby, player navigator, UI kit | `@usersfirst/ui` (`uf-flow`, `uf-step`, `uf-seat`), player navigator | tandemonium-controller-lab (being upgraded in the current UI review) |
 | Discord Activity shell | Worker + Discord SDK | discord-activity-dice / -roulette |
 | Device identity without accounts | D1 `device_id` | Tandemonium |
 
@@ -68,7 +68,7 @@ Around the saw sit small-swing **hatchet** work, wedges, heaving and planting. L
 1. **You can't look at the phone while it's a tool.** Teach with sound and the TV, not the phone screen (roulette `/practice`).
 2. **iPhone web has no Vibration API.** A switch-checkbox haptic hack exists (Safari 17.4+), but it's fragile and needs a user gesture. The main cue channel is the big screen's speakers; phone haptics are a bonus.
 3. **iOS Silent Mode mutes web audio.** `navigator.audioSession.type = "playback"` (Safari 16.4+) may fix that. Check it on a device.
-4. **Discord Activity iframes block motion sensors.** Phones pair by QR code and run in their own browser.
+4. **Discord Activity iframes block motion sensors.** Phones connect by QR code and run in their own browser.
 5. **iOS Shake-to-Undo** pops up on hard motion if a text field had focus. Only ask for text when no more motion is coming, or reload afterwards (the roulette fix).
 6. **In-app browsers** (Instagram, some QR scanners) can block motion. Detect them and tell the player to open the page in Safari or Chrome.
 7. **Stickiness is the open question for Tandemonium.** A novel verb gets one laugh. §12 has to answer "why play a second night?"
@@ -476,16 +476,16 @@ Overcooked's fun is running around a kitchen and ferrying ingredients between st
 
 | Piece | Home | Timber Tandem use |
 |---|---|---|
-| Player slots, claim and reconnect | Lab `@usersfirst/controller-core` (`manager.js`) | Saw handles A/B and Shift seats |
-| Device identity, controller inventory | Lab `controller-core` (`device-identity.js`, `controller-inventory.js`) | Rejoining the same seat after a drop-out |
+| PlayerControllerSlots, bind and reconnect | Lab `@usersfirst/controller-core` (`manager.js`) | Saw handles A/B and the players in Shifts |
+| Device identity, controller inventory | Lab `controller-core` (`device-identity.js`, `controller-inventory.js`) | Coming back as the same player after a drop-out |
 | Drift-free roll from gravity | Lab `controller-core` (`gravity-roll.js`) | Steering twist (§4.4), Heave and the wedge band |
 | Gyro pads over WebHID | Lab `controller-core` drivers | The pad path (§4.7) |
-| Lobby, seats, screen flow | Lab `@usersfirst/ui` (`uf-flow`, `uf-step`, `uf-seat`, `uf-button`), plus the seat-select navigator | Lobby, seat select, Room step |
+| Lobby, players, screen flow | Lab `@usersfirst/ui` (`uf-flow`, `uf-step`, `uf-seat`, `uf-button`), plus the player navigator | Lobby, choosing a handle, Room step |
 | Rooms, join by code and QR, peer-to-peer with relay fallback, fast lane and jitter buffer | `RoomTransport` (the `@usersfirst/room` seam, #318, #390), **moving from Tandemonium into the lab** | Online duo, crew vs. crew, online Shifts |
 | One host simulation | Tandemonium's captain/stoker model (`SharedPedalController`) | The host runs the saw; the partner sends strokes |
 | Timing tolerance | Tandemonium's 250 ms beat window | Green line and stroke timing tuned the same way, from play |
 | Sync pings (SPRINT plus four emotes) | Tandemonium | SPRINT becomes *"Together — pull!"*; the emotes stay |
-| **Phone as controller** | Tandemonium phone remote (#421), **going into the lab** as a package with game plugins (§10.7) | Every player's phone |
+| **Phone as controller** | Tandemonium's phone controller (#421), **going into the lab** as a package with game plugins (§10.7) | Every player's phone |
 | Couch versus split screen | Tandemonium (#351, TeamRig) | Couch versus |
 
 **No in-game video or audio calls.** Pete is taking them out of Tandemonium as overkill. Players who want to talk use their own call (Discord, FaceTime, a phone call). In the same room, they just talk. Sync pings cover "now, together" without a call.
@@ -507,10 +507,10 @@ Overcooked's fun is running around a kitchen and ferrying ingredients between st
 
 ### 10.3 Local play
 
-- **Seats.** Handle color = seat. Join order sets A (screen-left) and B (screen-right), and players can swap in the lobby. Reuse the controller-lab seat-select navigator.
+- **Handles.** Handle color = player. Join order sets A (screen-left) and B (screen-right), and players can swap in the lobby. Reuse the controller-lab player navigator.
 - **Mixed devices.** A phone and a pad can share one saw: after calibration both give p on the same scale (§4.3).
 - **Co-op needs no split screen,** because the crew works one tree. Split screen is only for versus (L2).
-- **Drop-outs.** If a phone locks or switches tabs, that handle goes slack. Old Misery says *"Hold up…"* and the duo pauses. Reopening the tab rejoins the same seat (by `device_id`). In Shifts, the dropped goose sits on a stump and the Shift carries on.
+- **Drop-outs.** If a phone locks or switches tabs, that handle goes slack. Old Misery says *"Hold up…"* and the duo pauses. Reopening the tab comes back as the same player (by `device_id`). In Shifts, the dropped goose sits on a stump and the Shift carries on.
 - **Spectators** are just the room. Clips and replays are made for them (§3.1).
 
 ### 10.4 Online duo (O1)
@@ -550,32 +550,32 @@ Overcooked's fun is running around a kitchen and ferrying ingredients between st
 **Pete's direction:** move phone-as-controller into the controller lab, with a plugin architecture for how each game uses it. Pete owns that design. It sits inside the current Tandemonium UI review, which is also upgrading the lab's controller UI components. **This section only lists what Timber Tandem will ask of it,** as input to that design.
 
 **A possible split** (for Pete's design, not decided):
-- **Lab package (shared by every game):** pairing by QR and room code; the phone's join, seat and reconnect lifecycle on `controller-core` slots; motion permission (iOS `requestPermission`), Wake Lock, the in-app-browser check, audio session; streaming 60 Hz motion with timestamps on the fast lane; clock sync; per-phone calibration storage (roulette's `MotionProfile`); the haptics helper; the phone shell built from `@usersfirst/ui`.
-- **Game plugin (one per game):** what the phone does *during play*. For Timber Tandem: stroke and chop detection on the phone (or raw samples to the screen), the calibration steps ("show me a pull, show me a chop"), the face-up station-hop arrows, the touch fallback (§13.2), and the phone's screen while it's a tool (dark, with one big seat color).
-- **Tandemonium's plugin** would be the pedal and lean remote it already has.
+- **Lab package (shared by every game):** connecting by QR and room code; the phone's join, bind and reconnect lifecycle on `controller-core` PlayerControllerSlots; motion permission (iOS `requestPermission`), Wake Lock, the in-app-browser check, audio session; streaming 60 Hz motion with timestamps on the fast lane; clock sync; per-phone calibration storage (roulette's `MotionProfile`); the haptics helper; the phone shell built from `@usersfirst/ui`.
+- **Game plugin (one per game):** what the phone does *during play*. For Timber Tandem: stroke and chop detection on the phone (or raw samples to the screen), the calibration steps ("show me a pull, show me a chop"), the face-up station-hop arrows, the touch fallback (§13.2), and the phone's screen while it's a tool (dark, with one big player color).
+- **Tandemonium's plugin** would be the pedal and lean phone controller it already has.
 
-**What Timber Tandem needs that Tandemonium's remote doesn't do yet:**
-1. **A second phone joining the same screen**, and up to 4 for Shifts, each claiming its own seat. This is the part Pete hasn't designed yet, and Timber needs it from the first toy.
-2. **Phones in an online room.** Each home's phones pair to *their own* screen, and the screens share the room.
+**What Timber Tandem needs that Tandemonium's phone controller doesn't do yet:**
+1. **A second phone joining the same screen**, and up to 4 for Shifts, each bound to its own player. This is the part Pete hasn't designed yet, and Timber needs it from the first toy.
+2. **Phones in an online room.** Each home's phones connect to *their own* screen, and the screens share the room.
 3. **Raw motion streaming** with timestamps at 60 Hz, not just button-like events, so the saw can be judged on the screen or the host.
 4. **Calibration that persists** per phone and per player.
 5. **Pose-switched UI:** the phone is a tool while gripped, and shows touch arrows only when turned face-up (§9.3).
-6. **Mixed seats:** a phone and a gyro pad on the same saw, through the same slot model.
+6. **Mixed controllers:** a phone and a gyro pad on the same saw, through the same PlayerControllerSlot model.
 
 **Where the lab is now** (lab PR #125, step 1 of the TV components plan, #124, `docs/UI-KIT-TV-COMPONENTS.md`):
-- **Fits Timber Tandem as is:**
+- **Fits Timber Tandem as is** (read against the lab before its vocabulary change, lab #176; `seated`, `seatOf`, `slot` and `role` below are its older names):
   - `controllerRoster()` gives every controller one row, with states `connected → joined → seated → ready`. That's the lobby flow for 2–4 sawyers.
-  - The app supplies seats through `seatOf`, so Timber can define its own.
+  - The app supplies its own places through `seatOf`, so Timber can define its own.
   - `shortName`, glyph family and `connection` label each player's device in the Shifts lobby.
 - **Gaps to raise when phones come in:**
   1. **Phones aren't in the roster yet** (row kinds are `slot | pool | pad | keyboard`). Pete: the phone might **replace** a controller or **augment** one, and it could be either.
-     - **Replace:** the phone is the seat's only input. This is Timber Tandem's main case, because a fist around the phone leaves no hand for a pad.
+     - **Replace:** the phone is the player's only controller. This is Timber Tandem's main case, because a fist around the phone leaves no hand for a pad.
      - **Augment:** the phone adds motion to a pad without a gyro, a private second screen, or touch for typing codes. That's mostly Tandemonium's case.
-     - **A shape for both** (input to Pete's design): the phone is a roster row with the same states, plus `attachedTo: slotId | null`. `null` = replace; a slot id = augment. Games ask a seat for **capabilities** (motion, buttons, touch, screen), not devices. Timber's saw asks for "this seat's motion source" and gets a pad gyro or a phone the same way.
-  2. **Seat `role` is typed `'captain' | 'stoker'`** in core. Timber Tandem needs saw handles A/B and Shift seats, so `role` would be better as a string the game defines.
+     - **A shape for both** (input to Pete's design): the phone is a roster row with the same states, plus `attachedTo: slotId | null`. `null` = replace; a slot id = augment. Games ask a player for **capabilities** (motion, buttons, touch, screen), not devices. Timber's saw asks for "this player's motion source" and gets a pad gyro or a phone the same way.
+  2. **The `role` of a place is typed `'captain' | 'stoker'`** in core. Timber Tandem needs saw handles A/B and places in Shifts, so `role` would be better as a string the game defines.
   3. **The TV components doc** still lists "room / relay / phone-remote logic" under "stays in Tandemonium." That conflicts with moving the phone controller and room/join logic into the lab, and the doc should be updated when that move is designed.
 
-**How Timber Tandem keeps moving meanwhile.** Nothing waits on the lab. The phone sensing spike (§13.1) uses a throwaway `/spike` page. Its pairing and seat code is written to be thrown away, and its detection code is written as the first draft of the Timber plugin. When the lab package lands, the toy swaps the throwaway pairing for it. The spike's results (sample rates, permissions, multi-phone join pain) go back to the lab design as evidence.
+**How Timber Tandem keeps moving meanwhile.** Nothing waits on the lab. The phone sensing spike (§13.1) uses a throwaway `/spike` page. Its code for connecting phones and binding them to players is written to be thrown away, and its detection code is written as the first draft of the Timber plugin. When the lab package lands, the toy swaps that throwaway code for it. The spike's results (sample rates, permissions, multi-phone join pain) go back to the lab design as evidence.
 
 ---
 
@@ -773,7 +773,7 @@ The saw model is one pure module, shared by phone, pad and VR. Whichever track g
 
 | Step | Time |
 |---|---|
-| 1. Pair phones by QR | ≤60 s |
+| 1. Connect phones by QR | ≤60 s |
 | 2. Permission tap, safety card, 8-click tap-along | 40 s |
 | 3. Cold open at Grandma's (§8.1) | 30 s |
 | 4. "Show me a pull, show me a chop." Calibration *is* the first strokes on the small pine. | 30 s |
@@ -878,7 +878,7 @@ See §9. In short: borrow the structure, keep our verbs. Prove the coupled saw f
 | D24 | Online duo is in the toy from day one, tuned with real remote pairs | Recommended |
 | D25 | Ghost races on Giant of the Day as async versus | ✅ Pete likes it |
 | D26 | No in-game video or audio. Sync pings in game; players use their own call (Discord, FaceTime, phone) | Following Pete's call to remove calls from Tandemonium |
-| D27 | Shared pieces (controllers, slots, rooms and join, phone as controller) come from the controller lab. Timber Tandem adds only a game plugin and its own codec | Recommended; the lab's phone package design is Pete's (§10.7) |
+| D27 | Shared pieces (controllers, PlayerControllerSlots, rooms and join, phone as controller) come from the controller lab. Timber Tandem adds only a game plugin and its own codec | Recommended; the lab's phone package design is Pete's (§10.7) |
 
 ---
 

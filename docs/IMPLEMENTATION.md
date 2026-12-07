@@ -37,7 +37,7 @@ scripts/smoke-*.mjs        puppeteer smokes: real pages, simulated phones
 ## Conventions
 
 - **Time:** milliseconds on the **host clock** (`performance.now()` on the hosting screen). Phones and guest screens estimate an offset to it by ping-pong (`core/clock-sync.js`).
-- **Stroke position p:** p ∈ [−1, +1], where +1 means pulled to the belly. Seat A is screen-left, seat B is screen-right.
+- **Stroke position p:** p ∈ [−1, +1], where +1 means pulled to the belly. Player A is screen-left, player B is screen-right.
 - **Saw values:**
   - **Saw position:** s = (pA − pB)/2.
   - **Strain:** e = (pA + pB)/2. e < 0 is compression (a push); e > 0 is tension (a tug-of-war).
@@ -49,15 +49,15 @@ scripts/smoke-*.mjs        puppeteer smokes: real pages, simulated phones
 | Where | Computes |
 |---|---|
 | Phone | Raw `devicemotion` → stroke tracker → p, v, roll (`core/stroke-tracker.js`); hatchet hits (`core/hatchet.js`); calibration. It sends samples timestamped on the host clock, about 30 times a second in batches of two. |
-| Host screen | Per-seat input buffers, then **evaluates the saw at one matched time** t_eval = the newest time every active seat has reached (`net/input-buffer.js`). Runs `core/saw-model.js`, `core/notch.js`, `core/tree.js` and `core/game-flow.js`. Renders, plays audio, and broadcasts state to guest screens at about 30 Hz. |
+| Host screen | Per-player input buffers, then **evaluates the saw at one matched time** t_eval = the newest time every active player has reached (`net/input-buffer.js`). Runs `core/saw-model.js`, `core/notch.js`, `core/tree.js` and `core/game-flow.js`. Renders, plays audio, and broadcasts state to guest screens at about 30 Hz. |
 | Guest screen | Renders the host's state and plays the song locked to the host clock. Its phones talk to the host directly through the room. |
 
-A seat's samples have the calibrated saw offset subtracted (`sawLagMs`, measured during warm-up against the beat), so devices with different sensing lag are compared fairly (PLAN §4.3, skew rule).
+A player's samples have the calibrated saw offset subtracted (`sawLagMs`, measured during warm-up against the beat), so devices with different sensing lag are compared fairly (PLAN §4.3, skew rule).
 
 ## Wire protocol (`core/protocol.js`)
 
 **Relay roles:** `host`, `screen` (guest screens), `pad-1`…`pad-4`.
-- Pads join with the per-seat secret that the host registers (Tandemonium's pad-relay model).
+- Pads join with their player's secret, which the host registers (Tandemonium's pad-relay model).
 - Screens join with the room code.
 
 **Binary from a phone:** `SAMPLES` frame
@@ -71,7 +71,7 @@ A seat's samples have the calibrated saw offset subtracted (`sawLagMs`, measured
 | Direction | Messages |
 |---|---|
 | phone → host | `hello` {name, ua, motion: 'ok'\|'denied'\|'none'}; `ping` {id, c0}; `calib` {profile}; `hit` {t, peak, grade, ax, ay, az}; `raw` {batch} (spike logging only) |
-| host → phone | `pong` {id, c0, h}; `seat` {seat, color, label}; `mode` {mode, ...}; `cue` {kind} (haptic and sound hints) |
+| host → phone | `pong` {id, c0, h}; `seat` {seat, color, label} (the wire's name for the player and its number); `mode` {mode, ...}; `cue` {kind} (haptic and sound hints) |
 | host → screens | `state` {…snapshot}; `event` {…}; `song` {bpm, startH}; `pong` |
 | screen → host | `hello`; `ping` |
 
@@ -110,7 +110,7 @@ A seat's samples have the calibrated saw offset subtracted (`sawLagMs`, measured
 
 `title → lobby → calibrate (each phone on its own) → cold open → [tree: notch → back cut → TIMBER → score] ×2 → end`
 
-Grandma (solo), when chosen in the lobby, fills seat B and is drawn as the Georgian goose (a stand-in until her model exists).
+Grandma (solo), when chosen in the lobby, plays as player B and is drawn as the Georgian goose (a stand-in until her model exists).
 
 ## The tantrum (scene/tantrum.js)
 
@@ -138,25 +138,25 @@ The screen opens on the **main menu** (arrow keys or a gamepad + Enter/A, mouse,
 
 | Choice | What it does |
 |---|---|
-| **Solo — saw with Grandma** | Hosts here. Seat A is yours (phone QR or **Use keyboard**); Grandma holds seat B and stays there whatever scans. |
-| **Two players — one screen** | Hosts here. Today's two-seat couch lobby. The right handle can still go to Grandma ("Saw with Grandma instead" = switch to Solo). |
-| **Online duo → Host an online game** | Hosts here. Seat A is yours; seat B is the other home. The invite opens automatically and the code (with this site's address) is shown big in seat B's card. |
+| **Solo — saw with Grandma** | Hosts here. Player A is yours (phone QR or **Use keyboard**); Grandma is player B and stays whatever scans. |
+| **Two players — one screen** | Hosts here. Today's two-player couch lobby. The right handle can still go to Grandma ("Saw with Grandma instead" = switch to Solo). |
+| **Online duo → Host an online game** | Hosts here. Player A is yours; player B is the other home. The invite opens automatically and the code (with this site's address) is shown big in player B's card. |
 | **Online duo → Join with a code** | This screen becomes the guest (the old "Join a home"). |
 | **How to play** | Five short rules in Old Misery's terms, plus the keyboard keys. |
 
-- **Code:** `screen/nav.js` (menu navigation), `core/modes.js` (pure: the modes and the menu every screen and phone shows, unit-tested), `Game.mode`, `Game.setMode(mode)` (lobby or title only) and `Game.toTitle()`, which adds a `title` phase. The room opens once, on the first pick, and stays open, so going back to the menu keeps every paired phone. Phones show the main menu's choices too, so a game can still be run from a phone.
+- **Code:** `screen/nav.js` (menu navigation), `core/modes.js` (pure: the modes and the menu every screen and phone shows, unit-tested), `Game.mode`, `Game.setMode(mode)` (lobby or title only) and `Game.toTitle()`, which adds a `title` phase. The room opens once, on the first pick, and stays open, so going back to the menu keeps every connected phone. Phones show the main menu's choices too, so a game can still be run from a phone.
 - **Main menu from anywhere:** the lobby (button or Esc), the pause sheet, the score card and the end screen all have **Main menu**.
 - **URLs:** `?host` is still the couch lobby (smokes and dev links unchanged); `?host=solo|couch|online` hosts in that mode; `?join=CODE` joins. Picking from the bare menu rewrites the URL to `?host=<mode>`, so a reload resumes the same room in the same mode.
-- **Seat B across homes:** moving into or out of Online gives seat B a fresh pairing link, so a phone paired for one home never carries over to the other (the relay closes the old phone's socket).
+- **Player B across homes:** moving into or out of Online gives player B a fresh phone link, so a phone connected for one home never carries over to the other (the relay closes the old phone's socket).
 - **Leaving online:** if the host picks Solo or Two players, the invite closes and the guest screen is told "The online game is over" (`online-ended`). While the host is only on its main menu, the guest sees "The other home is choosing" and stays connected.
 - **The guest screen:** "Joined TIMB-XXXXX" lobby, the host's handle shown as theirs (tagged *other home*), a **Leave** button (lobby foot, or top-left elsewhere), and a notice panel for refused codes (404 / not invited / full), the host's screen going away, and the end of online play.
-- **Keyboard on the guest screen** (`screen/guest-keys.js`): **Use keyboard** on the guest's right-handle card joins the relay as seat B's pad with the pairing link the host already sends, exactly like a phone on the touch path, and streams hold-to-pull samples on the host clock (J pulls, K chops, O/P steer). Two laptops can now play online with no phones. **Rule:** a phone that scans seat B's code later takes the handle; the relay replaces the keyboard's socket (4002) and the guest says "A phone took the right handle." "A phone instead" on the card hands it back.
+- **Keyboard on the guest screen** (`screen/guest-keys.js`): **Use keyboard** on the guest's right-handle card joins the relay as player B's pad with the phone link the host already sends, exactly like a phone on the touch path, and streams hold-to-pull samples on the host clock (J pulls, K chops, O/P steer). Two laptops can now play online with no phones. **Rule:** a phone that scans player B's code later takes the handle; the relay replaces the keyboard's socket (4002) and the guest says "A phone took the right handle." "A phone instead" on the card hands it back.
 - **Built from the lab's `@usersfirst/ui` (PLAN §10.1), vendored unchanged:**
   - the menu pages are one `<uf-flow id="title-flow">` of `<uf-step>`s (`title-main`, `title-online`, `title-join`, `title-how`); `data-flow-go` / `data-flow-back` buttons navigate, and the flow's history is the Back path;
-  - each lobby handle is a `<uf-seat>` (role, goose, status, `open|joined|ready`, `team-a|team-b`, an OTHER HOME badge), with what pairing needs (QR, room code, Use keyboard…) under it;
+  - each lobby handle is a `<uf-seat>` (role, goose, status, `open|joined|ready`, `team-a|team-b`, an OTHER HOME badge), with what connecting needs (QR, room code, Use keyboard…) under it;
   - all menu navigation is the lab's `FocusController` (`screen/nav.js`): one controller, fed by `GamepadInput` merged with a `ManualInput` from the keyboard. The main menu uses `flow.attachFocus()`; the other panels (guest notice, pause, score, end, safety, lobby) get spatial scopes. Arrows / d-pad move, Enter / A confirms, Esc / B goes back on the menu (elsewhere Enter and Esc keep their game meanings: start, next, pause, main menu). Native focus follows the controller and Tab moves the controller, so the ring and Enter agree.
 - **Lab gaps (worked around here, to fix in the lab first):**
-  1. `<uf-seat>` renders its own DOM and has no slot for extra content, so the QR, room code and seat buttons sit in a wrapper (`.handle`) under the seat instead of inside it.
+  1. `<uf-seat>` renders its own DOM and has no slot for extra content, so the QR, room code and the player's buttons sit in a wrapper (`.handle`) under the element instead of inside it.
   2. `<uf-seat state="open">` is always focusable (`role=button`, `tabindex=0`), even when clicking it does nothing (here, scanning is how you join). Timber's nav builds its lobby scope from buttons only, so the controller skips it; Tab still stops on it.
   3. `FocusController` reads one input object. Keyboard and gamepad together need a small merge in the game (`nav.js`); a `MergedInput` (or a `KeyboardInput`) in `inputs.js` would remove that. Keyboard edges also have to be polled on keydown and keyup: a key can go down and up inside one frame, and `ManualInput` is level-based.
   4. `FocusController` has no "focus this element" call. Following Tab / clicks uses `setSpatial(items, el)`, which also re-arms the confirm latch.
@@ -297,8 +297,8 @@ Three reviews have been applied: correctness (15 findings), design fidelity agai
 - **Trees:** the small pine takes 40 bites and the big pine 64. That lands a clean pair at about 25 s and 40 s of back cut; real pairs land nearer the plan's 60–90 s.
 - **Aim:** comes from the lean over the last 4 bites plus the live lean, so a late twist counts.
 - **Notch:**
-  - The camera cuts to the far side and the picture is mirrored, so Sir Winston (orange, seat A) is on the left in every shot.
-  - The TV announces each turn ("Sir Winston — chop!"), with a seat-panned sound.
+  - The camera cuts to the far side and the picture is mirrored, so Sir Winston (orange, player A) is on the left in every shot.
+  - The TV announces each turn ("Sir Winston — chop!"), with a sound panned to that player's side.
   - Small chops never glance: soft is now 0.4 × your calibrated swing.
 - **Online:**
   - A second home can only join while the host has **Invite another home** open, and only one home per game.
@@ -332,8 +332,8 @@ Log: `~/Downloads/timber-spike-1792590647544.json` (140 s, raw sensors).
 4. **Calibration** is 5 short steps, with live progress and a visible countdown. PLAN wants it folded into the first strokes on the small pine. That's the next iteration if the steps feel slow.
 5. **The Grandma stand-in** is the Georgian goose. She needs her own model (tandemonium-claude-3d pipeline).
 6. **Menu wording and order** (Solo first, then Two players, Online duo, How to play) and the five How-to-play rules are my draft from PLAN §4–5.
-7. **Online seat B is always the guest.** The host's home plays the left handle and the other home the right; there's no swap yet.
-8. **A phone beats the keyboard** on the guest's right handle (latest connection wins). On the host, a keyboard seat stays a keyboard until "A phone instead".
+7. **Online player B is always the guest.** The host's home plays the left handle and the other home the right; there's no swap yet.
+8. **A phone beats the keyboard** on the guest's right handle (latest connection wins). On the host, a keyboard player stays on the keyboard until "A phone instead".
 9. **Back to the main menu while online** keeps the other home waiting ("choosing"); picking Solo or Two players ends online play for them.
 
 ### Not done yet (needs real hardware or Pete)
@@ -346,8 +346,8 @@ Log: `~/Downloads/timber-spike-1792590647544.json` (140 s, raw sensors).
 ## Touch solo: play on just your phone (2026-10-25)
 
 Design and status: `docs/TOUCH-SOLO.md` (issue #2, PR #3).
-- **A touch seat is a keys seat with thumbs.** `kind: 'keys'` with `keys.touch = true`. The pads call `game.key()` (via `HoldPull`), so the saw, Grandma and scoring don't change. `game.touchSteer(id, x)` sets an analog thumb in place of Q/W, and `game.touchSolo()` starts solo straight away (no lobby, safety card or lesson).
-- **The tree's pull** (`core/tree-pull.js`) acts on keys seats only, keyboard and touch alike. The phone remote has none: the twist is already hard (Pete, 2026-10-25). Each seat's roll is `keysRoll(input, pull)`. The pull starts after `PULL.COACH_BITES` bites, and a fresh one is made per tree in `_enterSaw`.
+- **A touch player is a keyboard player with thumbs.** `kind: 'keys'` with `keys.touch = true`. The pads call `game.key()` (via `HoldPull`), so the saw, Grandma and scoring don't change. `game.touchSteer(id, x)` sets an analog thumb in place of Q/W, and `game.touchSolo()` starts solo straight away (no lobby, safety card or lesson).
+- **The tree's pull** (`core/tree-pull.js`) acts on `keys` players only, keyboard and touch alike. The phone controller has none: the twist is already hard (Pete, 2026-10-25). Each player's roll is `keysRoll(input, pull)`. The pull starts after `PULL.COACH_BITES` bites, and a fresh one is made per tree in `_enterSaw`.
 - **Screen side:** `screen/touch.js` (`TouchPads`) renders the pads and runs the pointer handling, beat cue, coach, rotate pause, haptics, Wake Lock and fullscreen. `html[data-touch]` CSS in `index.html` folds the TV HUD into a top strip. `main.js` detects a phone (`(pointer: coarse) and (hover: none)`, or `?touch`).
 - **View additions:** `rolls`, `pull`, `pullOn`, `touch`, `coach`.
 - **Smoke:** `node scripts/smoke-toy.mjs touch`.

@@ -36,7 +36,7 @@ for (const size of /** @type {const} */ (['tv', 'phone'])) {
   await click(m, '#title-how [data-title="back"]'); await sleep(200);
   // Solo lobby, from the menu.
   await click(m, '[data-title="solo"]');
-  await m.waitForFunction(() => window.__game?.seats.A.link, { timeout: 30000, polling: 250 }); await sleep(size === 'tv' && !ns ? 5000 : 1500);
+  await m.waitForFunction(() => window.__game?.players.A.link, { timeout: 30000, polling: 250 }); await sleep(size === 'tv' && !ns ? 5000 : 1500);
   await shot(m, '5-lobby-solo');
   await m.keyboard.press('Escape'); await sleep(600); await shot(m, '6-title-again');
   await click(m, '[data-title="couch"]'); await sleep(1500); await shot(m, '7-lobby-couch');
@@ -49,9 +49,9 @@ for (const size of /** @type {const} */ (['tv', 'phone'])) {
   await g.waitForFunction(() => document.querySelector('[data-action="guest-keys"]'), { timeout: 30000, polling: 250 }); await sleep(size === 'tv' && !ns ? 4000 : 1200);
   await shot(g, '9-guest-lobby');
   await click(g, '[data-action="guest-keys"]');
-  await m.waitForFunction(() => window.__game.seats.B.phone.keys, { timeout: 15000, polling: 250 }).catch(async (e) => {
+  await m.waitForFunction(() => window.__game.players.B.phone.keys, { timeout: 15000, polling: 250 }).catch(async (e) => {
     console.log('guest', await g.evaluate(() => ({ keys: !!window.__guest.keys, open: window.__guest.keys?.relay?.open, net: document.getElementById('net').textContent })));
-    console.log('host', await m.evaluate(() => JSON.stringify(window.__game.seats.B)));
+    console.log('host', await m.evaluate(() => JSON.stringify(window.__game.players.B)));
     throw e;
   });
   await sleep(800);

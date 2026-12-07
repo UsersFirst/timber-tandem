@@ -28,7 +28,7 @@
   #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
   [hidden] { display: none !important; }
   .muted { color: rgba(246,234,216,.72); }
-  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--seat); display: inline-block; flex: none; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--player); display: inline-block; flex: none; }
 
   /* ---------- logo ---------- */
   .logo { font-family: var(--serif); letter-spacing: .04em; line-height: .9; text-shadow: 0 3px 0 rgba(0,0,0,.35); }
@@ -76,16 +76,16 @@
 
   #lobby { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1180px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 26px 28px; }
   #lobby h1 { margin: 0 0 4px; font-family: var(--serif); font-weight: 400; font-size: clamp(26px, 2.6vw, 38px); }
-  #lobby-seats { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
-  /* A handle: the lab's <uf-seat> on top, what pairing needs (QR, code, buttons) under it. */
-  .handle { border-radius: 18px; padding: 14px; background: color-mix(in srgb, var(--seat) 10%, #2a1d14); border: 2px solid color-mix(in srgb, var(--seat) 45%, transparent); display: flex; flex-direction: column; gap: 10px; min-height: 320px; }
-  .handle.ready { box-shadow: 0 0 0 1px color-mix(in srgb, var(--seat) 70%, transparent), 0 0 28px -6px color-mix(in srgb, var(--seat) 60%, transparent); }
+  #lobby-players { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+  /* A handle: the lab's <uf-seat> on top, what connecting needs (QR, code, buttons) under it. */
+  .handle { border-radius: 18px; padding: 14px; background: color-mix(in srgb, var(--player) 10%, #2a1d14); border: 2px solid color-mix(in srgb, var(--player) 45%, transparent); display: flex; flex-direction: column; gap: 10px; min-height: 320px; }
+  .handle.ready { box-shadow: 0 0 0 1px color-mix(in srgb, var(--player) 70%, transparent), 0 0 28px -6px color-mix(in srgb, var(--player) 60%, transparent); }
   .handle uf-seat { width: 100%; }
   .handle uf-seat .uf-seat__who { font-family: var(--serif); font-weight: 400; font-size: clamp(22px, 2vw, 28px); }
   .handle uf-seat .uf-seat__dev { font-size: 16px; color: var(--ink); }
   .handle-body { flex: 1; display: grid; place-content: center; text-align: center; gap: 8px; }
   .handle-body:empty { display: none; }
-  .seat-opts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .player-opts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
   .invite { margin-top: 16px; padding: 14px; border-radius: 16px; background: rgba(0,0,0,.25); display: grid; gap: 10px; justify-items: center; text-align: center; }
   .lobby-foot { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 18px; }
   .lobby-foot .guest-wait, .lobby-foot #start-btn { margin-left: auto; }
@@ -104,8 +104,8 @@
   #calib-step { font-size: 14px; letter-spacing: .1em; text-transform: uppercase; opacity: .7; }
   #calib-title { font-family: var(--serif); font-size: clamp(30px, 3.4vw, 50px); margin: 6px 0 8px; }
   #calib-text { font-size: clamp(17px, 1.5vw, 22px); line-height: 1.4; }
-  #calib-seats { display: flex; gap: 18px; justify-content: center; margin: 20px 0 6px; flex-wrap: wrap; }
-  .calib-seat { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: color-mix(in srgb, var(--seat) 16%, transparent); font-size: 18px; }
+  #calib-players { display: flex; gap: 18px; justify-content: center; margin: 20px 0 6px; flex-wrap: wrap; }
+  .calib-player { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: color-mix(in srgb, var(--player) 16%, transparent); font-size: 18px; }
   .calib-art { height: 120px; display: grid; place-items: center; margin: 14px 0 6px; }
   .fist { width: 46px; height: 92px; border-radius: 18px; background: linear-gradient(160deg, #f6d28b, #e8743b); box-shadow: inset 0 -8px 0 rgba(0,0,0,.2); }
   html[data-calib="saw"] .fist, html[data-calib="pull"] .fist { animation: sawy 1.25s ease-in-out infinite; }
@@ -195,7 +195,7 @@
   .spike { position: fixed; z-index: 41; left: 10px; bottom: 10px; }
   html:not([data-spike]) .spike { display: none; }
   html[data-noscene] body { background: radial-gradient(ellipse at 50% 70%, #3d2a18, #140d09); }
-  @media (max-width: 760px) { #lobby-seats { grid-template-columns: 1fr; } .score-stats { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) { #lobby-players { grid-template-columns: 1fr; } .score-stats { grid-template-columns: 1fr; } }
   .build { margin-top: 10px; font: 11px ui-monospace, monospace; opacity: .45; }
 
   /* ---------- touch solo: play on just your phone (docs/TOUCH-SOLO.md) ---------- */
@@ -332,7 +332,7 @@
   <div id="lobby" class="panel" hidden>
     <h1 id="lobby-title">Grandma’s woodpile needs two</h1>
     <div id="lobby-sub" class="muted">Each player scans their handle’s code. One phone each — held in a firm fist, like a saw handle.</div>
-    <div id="lobby-seats"></div>
+    <div id="lobby-players"></div>
     <div id="lobby-invite"></div>
     <div class="lobby-foot">
       <uf-button id="lobby-back" data-action="title" label="Main menu" sub="Esc" variant="ghost" size="lg"></uf-button>
@@ -348,7 +348,7 @@
     <div class="calib-art"><div class="fist"></div></div>
     <div id="calib-text"></div>
     <canvas id="calib-hands" hidden></canvas>
-    <div id="calib-seats"></div>
+    <div id="calib-players"></div>
     <div id="calib-left" class="muted"></div>
     <uf-button id="calib-skip" data-action="skip-calib" label="Skip" variant="ghost" size="sm"></uf-button>
   </div>

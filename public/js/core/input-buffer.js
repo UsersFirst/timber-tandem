@@ -1,25 +1,25 @@
 // @ts-check
 // ============================================================
-// input-buffer — per-seat stroke samples, read at one matched time (PLAN §4.3)
+// input-buffer — per-player stroke samples, read at one matched time (PLAN §4.3)
 // ============================================================
-// Pure. Each seat's samples arrive late and jittery (phone → relay → host).
+// Pure. Each player's samples arrive late and jittery (phone → relay → host).
 // The saw must compare both handles at the SAME moment, after removing each
-// seat's calibrated lag, or skew between devices shows up as false strain.
-// So the host evaluates at t_eval = the newest time every live seat has
-// reached, and reads each seat by interpolating its samples there.
+// player's calibrated lag, or skew between devices shows up as false strain.
+// So the host evaluates at t_eval = the newest time every live player has
+// reached, and reads each player by interpolating its samples there.
 // ============================================================
 
 /** @typedef {{t:number, p:number, v:number, roll:number, flags:number}} Sample */
 
 export const BUFFER = Object.freeze({
   KEEP_MS: 3000,
-  /** A seat with nothing newer than this is slack (dropped, locked, asleep). */
+  /** A player with nothing newer than this is slack (dropped, locked, asleep). */
   STALE_MS: 600,
   /** Never evaluate further behind "now" than this. */
   MAX_BEHIND_MS: 450,
 });
 
-export class SeatBuffer {
+export class PlayerBuffer {
   constructor() {
     /** @type {Sample[]} */
     this.samples = [];
@@ -55,7 +55,7 @@ export class SeatBuffer {
   }
 
   /**
-   * The seat's handle at time t: interpolated between samples, held at the
+   * The player's handle at time t: interpolated between samples, held at the
    * ends. @param {number} t @returns {Sample|null}
    */
   at(t) {
@@ -83,7 +83,7 @@ export class SeatBuffer {
 
 /**
  * The matched evaluation time for a set of live buffers.
- * @param {SeatBuffer[]} live @param {number} now host ms
+ * @param {PlayerBuffer[]} live @param {number} now host ms
  */
 export function matchedTime(live, now) {
   let t = now;

@@ -16,7 +16,7 @@ The phone shows the TV page, laid out for a TV:
 |---|---|
 | ![Today: the saw HUD on a phone](mockups/touch-solo/today/saw-landscape.png) | ![Today: the lobby on a phone](mockups/touch-solo/today/lobby-landscape.png) |
 
-- **Solo means "phone remote or keyboard".** The lobby asks you to scan a QR code with your phone, which is the device you're already holding. On a phone there's no keyboard.
+- **Solo means "phone controller or keyboard".** The lobby asks you to scan a QR code with your phone, which is the device you're already holding. On a phone there's no keyboard.
 - **The saw panel covers the scene.** At 844×390 the blade, the beat strip, the stroke sliders and the aim dial cover almost the whole screen, and the TANTRUM! banner sits on top of Old Misery's caption.
 - **Grandpa's bubble already copes:** it docks when he's off-screen, so it needs no change.
 
@@ -24,20 +24,20 @@ The screenshots were taken at 844×390 from `feat/grandpa-tales` (Grandpa's bubb
 
 ## 2. The idea in one line
 
-**A touch seat is a keyboard seat with thumbs.** The touch pads call the same `game.key('A', 'pull' | 'chop' | 'left' | 'right', down)` the keyboard does. The saw model, Grandma's bot, scoring and the phases don't change. The same `HoldPull` already drives both the keyboard and the phone remote's "saw by touch" mode, so a touch score means the same as a keyboard score.
+**A touch player is a keyboard player with thumbs.** The touch pads call the same `game.key('A', 'pull' | 'chop' | 'left' | 'right', down)` the keyboard does. The saw model, Grandma's bot, scoring and the phases don't change. The same `HoldPull` already drives both the keyboard and the phone controller's "saw by touch" mode, so a touch score means the same as a keyboard score.
 
-Two new things in the game logic, both on the keys seat, so the keyboard and touch get them alike:
+Two new things in the game logic, both for the `keys` player, so the keyboard and touch get them alike:
 - **Analog steering.** Keys give a roll of −1, 0 or +1; the steer pad gives any value in between (`s.keys.roll`, used in place of `left/right` when set).
-- **The tree's pull** (§4a). Keyboard and touch steering is otherwise free, so these two seats fight a drifting lean. The phone remote doesn't get it: holding a twist in your fist while you saw is already the hard way to steer.
+- **The tree's pull** (§4a). Keyboard and touch steering is otherwise free, so these two kinds of player fight a drifting lean. The phone controller doesn't get it: holding a twist in your fist while you saw is already the hard way to steer.
 
 ## 3. Getting in
 
 - **Which devices count as a phone:** `matchMedia('(pointer: coarse) and (hover: none)')` and no physical keyboard used yet. A tablet counts too. The first real key press switches back to the keyboard layout.
 - **Main menu on a phone** (upright is fine here):
-  - **Solo — on this phone** goes straight to the game: seat A = touch, seat B = Grandma. The QR lobby is skipped because there's nothing to pair.
+  - **Solo — on this phone** goes straight to the game: player A = touch, player B = Grandma. The QR lobby is skipped because there's nothing to connect.
   - **Online duo** stays. Touch there is a later follow-up (§9).
   - **Two players — one screen** (local multiplayer) is shown greyed out, labelled "Needs a TV or laptop".
-- **The safety card is skipped** for touch, because nothing is swung. Same for the lesson (calibration), which keyboard seats already skip.
+- **The safety card is skipped** for touch, because nothing is swung. Same for the lesson (calibration), which keyboard players already skip.
 - **Turn sideways.** If the phone is upright during a game, a full-screen card says "Turn your phone sideways — Grandma's already holding her end." The game pauses behind it.
 - **Tapping Solo** is the user gesture that unlocks audio, takes the Wake Lock, and on Android asks for fullscreen plus `screen.orientation.lock('landscape')`. iPhone Safari has no fullscreen for pages, so the safe-area insets do the work there. Add to Home Screen (a manifest with `display: fullscreen`) gives a clean full screen.
 
@@ -71,8 +71,8 @@ Everything sits inside `env(safe-area-inset-*)`, so the camera cutout and home b
 - **How it acts:** the steering that counts is *your input + the pull*. To aim straight you hold against it.
   - **Touch:** hold the knob off-centre against the pull. Let go and it slides to the pull side.
   - **Keyboard:** hold or tap Q/W against it. With no key down, the lean drifts to the pull side.
-  - **Phone remote:** no pull. The twist is the challenge already.
-- **Where it shows:** on touch, the "◀◀ the tree pulls" arrow on the steer pad. On the TV, the same arrow sits on the aim dial for keyboard seats.
+  - **Phone controller:** no pull. The twist is the challenge already.
+- **Where it shows:** on touch, the "◀◀ the tree pulls" arrow on the steer pad. On the TV, the same arrow sits on the aim dial for keyboard players.
 - **When:** only while sawing, and **not during the first-strokes coach**. You learn the saw first, then the fight. Grandma follows your steering as she does now.
 
 ## 5. Each phase
@@ -94,7 +94,7 @@ Everything sits inside `env(safe-area-inset-*)`, so the camera cutout and home b
 - **Haptics (Android only):** a 10 ms tick when a stroke bites, a 15 ms tick on a chop, and a double buzz on a tantrum. iPhone Safari has no vibration API, so on iPhone the sounds do the work, as they already can (§4.9 of the plan: playable by ear).
 - **Sound:** the same cues as on the TV. Phones play through their own speaker, so lower the music bed a notch on touch to keep the hum and rasp clear.
 - **The iPhone silent switch.** Web Audio on iPhone goes quiet when the ringer switch is off, and iPhones have no vibration, so a muted phone would give no feedback at all. Set `navigator.audioSession.type = 'playback'` (Safari 17+) on the Solo tap so the game plays through the switch, as a video does.
-- **Latency:** a touch is felt instantly and the game runs on the phone, so there's no network or sensor delay. That's easier than the phone remote.
+- **Latency:** a touch is felt instantly and the game runs on the phone, so there's no network or sensor delay. That's easier than the phone controller.
 
 ## 7. Performance
 
@@ -107,7 +107,7 @@ The scene must hold 60 fps on a mid-range phone.
 
 | Step | What | Done when |
 |---|---|---|
-| **T0** | Phone detection, the menu on a phone, Solo goes straight to touch seat A + Grandma, the rotate card | The smoke reaches the notch with an emulated iPhone |
+| **T0** | Phone detection, the menu on a phone, Solo goes straight to touch player A + Grandma, the rotate card | The smoke reaches the notch with an emulated iPhone |
 | **T1** | Saw and hatchet pads, the steer pad with analog roll, the tree's pull for keyboard and touch (§4a), the compact phone HUD that scales with height (§4), captions moved | A new `touch` smoke scenario fells a tree with simulated touches at 844×390 and at 667×320: temper ≥ 90, no page errors. A unit test shows the pull drifts the lean with no input and that holding against it keeps it on target. All 10 existing scenarios still pass (the keyboard smokes steer against the pull) |
 | **T2** | The first-strokes coach | The coach shows once, then goes away after three clean strokes |
 | **T3** | Haptics, the iPhone silent-switch audio fix, fullscreen/orientation on Android, Wake Lock, the Add to Home Screen manifest, the quality drop | 60 fps on Pete's phones; Pete plays a tree on an iPhone and an Android |
@@ -116,7 +116,7 @@ The scene must hold 60 fps on a mid-range phone.
 
 1. **Saw input: hold to pull (A)** for now. Drag-the-handle (B) stays on the shelf.
 2. **Steering is actively managed:** a pull toward one side that you have to fight (§4). It doesn't simply spring back to the middle, and it doesn't stay where you leave it.
-   - The pull is the **tree's own lean** (§4a). **Keyboard gets it too; the phone remote doesn't**, because the twist is already hard. Strength and timing get tuned in play.
+   - The pull is the **tree's own lean** (§4a). **Keyboard gets it too; the phone controller doesn't**, because the twist is already hard. Strength and timing get tuned in play.
 3. **Two players (local multiplayer) on a phone:** greyed out. Online multiplayer is coming soon.
 4. **Online duo by touch:** later.
 5. **Landscape only**, with the rotate card.
@@ -138,7 +138,7 @@ The scene must hold 60 fps on a mid-range phone.
 | Step | Status |
 |---|---|
 | **T0** | ✅ The phone menu (Solo on this phone; Two players greyed out, "Needs a TV or laptop"). One tap goes straight to the cold open, with no lobby, safety card or lesson. Rotate card, and the game pauses if the phone is turned upright. `?host=solo&touch` reloads into it. |
-| **T1** | ✅ Saw pad (hold to pull; the edge fills on your beat; HOLD / LET GO tells you what to do now), hatchet pad in the notch, steer pad with analog roll, a tall target band and a green border when on target. The tree's pull works for touch and keyboard (`core/tree-pull.js`), and the TV aim dial shows "TREE PULLS" for keyboard seats. The TV HUD folds into a strip at the top, and captions move up. |
+| **T1** | ✅ Saw pad (hold to pull; the edge fills on your beat; HOLD / LET GO tells you what to do now), hatchet pad in the notch, steer pad with analog roll, a tall target band and a green border when on target. The tree's pull works for touch and keyboard (`core/tree-pull.js`), and the TV aim dial shows "TREE PULLS" for keyboard players. The TV HUD folds into a strip at the top, and captions move up. |
 | **T2** | ✅ The first-strokes coach, first tree of the visit only. The pull starts after 3 bites. |
 | **T3** | ✅ Android haptics, the iPhone silent-switch audio fix, Wake Lock, Android fullscreen + landscape lock, phones start at medium quality. **Deferred (Pete, 2026-10-25):** the automatic drop to low quality, the Add to Home Screen manifest, and formal measuring on real phones. Pick these up only if playtests show a need (a choppy phone, players asking for an installed app). |
 

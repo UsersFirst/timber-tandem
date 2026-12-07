@@ -91,7 +91,7 @@ export function lagToBeat(reversalTimes, beat0, beatMs) {
 
 /**
  * Is this phone's "pull" backwards? In the lesson's click stage each hand
- * follows its cue: seat A arrives pulled on odd clicks, seat B on even ones
+ * follows its cue: player A arrives pulled on odd clicks, player B on even ones
  * (the hands always move opposite ways). If a phone's pulled ends keep
  * landing on its partner's clicks, its direction is reversed: that happens
  * when the grip changes between the pull step and sawing, or with one phone
@@ -102,14 +102,14 @@ export function lagToBeat(reversalTimes, beat0, beatMs) {
  * removed). Pulled near odd beats → −1, near even → +1.
  * @param {number[]} pullEnds host ms of this phone's pulled-end reversals
  * @param {number} beat0 @param {number} beatMs @param {number} lagMs
- * @param {'A'|'B'} seat
+ * @param {'A'|'B'} player
  * @returns {{reversed: boolean, score: number, n: number}|null} null if too few strokes to tell
  */
-export function pullParity(pullEnds, beat0, beatMs, lagMs, seat) {
+export function pullParity(pullEnds, beat0, beatMs, lagMs, player) {
   if (pullEnds.length < 3) return null;
   const score = pullEnds.reduce((sum, t) => sum + Math.cos(Math.PI * ((t - lagMs - beat0) / beatMs)), 0) / pullEnds.length;
   // A wants −1 (odd beats), B wants +1 (even). Only clear evidence flips.
-  const reversed = seat === 'A' ? score > 0.35 : score < -0.35;
+  const reversed = player === 'A' ? score > 0.35 : score < -0.35;
   return { reversed, score, n: pullEnds.length };
 }
 

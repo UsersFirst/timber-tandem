@@ -5,7 +5,7 @@
 //
 // World scale: metres. Geese stand 1.6 m (GOOSE_HEIGHT); the saw runs at
 // CUT_Y = 0.82 m. The tree stands at the origin; the saw runs along x.
-//   Seat A stands at −x (screen-left), seat B at +x; they face each other.
+//   Player A stands at −x (screen-left), player B at +x; they face each other.
 //   The camera is on +z, raised ~19°, side-on.
 //   Blade flat in x-z, teeth toward −z: the back cut enters from the +z
 //   (camera) face; the notch is on the −z face; the tree falls toward −z,
@@ -42,7 +42,7 @@ import { Grandpa, WatchingGrandma, headTop } from './scene/grandpa.js';
 
 /** @typedef {'winston'|'victoria'|'grandma'} CastId */
 
-const SEAT_COLOR = { A: 0xe8743b, B: 0x3b9be8 };
+const PLAYER_COLOR = { A: 0xe8743b, B: 0x3b9be8 };
 /** Distance from a goose's root to its handle along x, at s = 0 (m). */
 const STANDOFF = 0.3;
 /** Share of the handle's slide the goose's body follows (the rest is arms). */
@@ -83,15 +83,15 @@ export async function createScene(canvas, opts = {}) {
   // Grandma watches beside him whenever she isn't on the saw.
   const nana = new WatchingGrandma(scene, (at, fn) => later(at, fn));
 
-  // Seat rings on the ground (who is who; brighten on your notch turn).
+  // Player rings on the ground (who is who; brighten on your notch turn).
   /** @type {Record<'A'|'B', THREE.Mesh>} */
   const rings = /** @type {any} */ ({});
-  for (const seat of /** @type {const} */ (['A', 'B'])) {
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 28), new THREE.MeshBasicMaterial({ color: SEAT_COLOR[seat], transparent: true, opacity: 0.55, depthWrite: false }));
+  for (const player of /** @type {const} */ (['A', 'B'])) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 28), new THREE.MeshBasicMaterial({ color: PLAYER_COLOR[player], transparent: true, opacity: 0.55, depthWrite: false }));
     m.rotation.x = -Math.PI / 2;
     m.position.y = 0.015;
     scene.add(m);
-    rings[seat] = m;
+    rings[player] = m;
   }
 
   const hatchets = { A: makeHatchet(), B: makeHatchet() };
@@ -147,7 +147,7 @@ export async function createScene(canvas, opts = {}) {
     }
     // The notch is on the far (−z) face, so its camera looks back toward the
     // couch. Cut to it (no swing) and mirror the picture, so Sir Winston
-    // (orange, seat A) stays on screen-left in every shot.
+    // (orange, player A) stays on screen-left in every shot.
     if (cut) {
       cam.pos.copy(camGoal.pos);
       cam.at.copy(camGoal.at);
@@ -191,9 +191,9 @@ export async function createScene(canvas, opts = {}) {
   /** Where the notch strike lands (world). */
   const notchPoint = () => new THREE.Vector3(0, CUT_Y + 0.06, -tree.radius * 0.95);
 
-  /** Body target for a seat in a phase. @param {'A'|'B'} seat @param {SceneView} v */
-  function bodyGoal(seat, v) {
-    const sg = seat === 'A' ? -1 : 1;
+  /** Body target for a player in a phase. @param {'A'|'B'} player @param {SceneView} v */
+  function bodyGoal(player, v) {
+    const sg = player === 'A' ? -1 : 1;
     const R = tree.radius;
     if (v.phase === 'notch') {
       const p = new THREE.Vector3(sg * (0.62 + R * 0.5), 0, -R - 0.32);
@@ -208,7 +208,7 @@ export async function createScene(canvas, opts = {}) {
     // Sawing, the feet stay put: the hips carry the stroke (Goose.saw.shift).
     const follow = v.phase === 'saw' || v.phase === 'idle' ? 0 : BODY_FOLLOW;
     const x = hx0 + sg * STANDOFF + follow * (hx - hx0) + sg * back;
-    return { pos: new THREE.Vector3(x, 0, handleZ + (back ? 0.5 : 0)), yaw: seat === 'A' ? Math.PI / 2 : -Math.PI / 2 };
+    return { pos: new THREE.Vector3(x, 0, handleZ + (back ? 0.5 : 0)), yaw: player === 'A' ? Math.PI / 2 : -Math.PI / 2 };
   }
 
   /** The blade's teeth edge z for a view. @param {SceneView} v */
@@ -221,12 +221,12 @@ export async function createScene(canvas, opts = {}) {
 
   const ease = (x) => x * x * (3 - 2 * x);
 
-  /** Hatchet + right-hand target for a chopping goose. @param {'A'|'B'} seat @param {number} dt */
-  function chopPose(seat, dt) {
-    const g = geese[seat];
-    const h = hatchets[seat];
+  /** Hatchet + right-hand target for a chopping goose. @param {'A'|'B'} player @param {number} dt */
+  function chopPose(player, dt) {
+    const g = geese[player];
+    const h = hatchets[player];
     if (!g) return null;
-    const c = chop[seat];
+    const c = chop[player];
     const root = g.root;
     const q = root.quaternion;
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
@@ -253,7 +253,7 @@ export async function createScene(canvas, opts = {}) {
       } else if (c.t < W + S + B) {
         if (!c.struck) {
           c.struck = true;
-          const away = new THREE.Vector3(Math.sign(n.x - base.x) || (seat === 'A' ? 1 : -1), 0.6, -0.8);
+          const away = new THREE.Vector3(Math.sign(n.x - base.x) || (player === 'A' ? 1 : -1), 0.6, -0.8);
           if (c.kind === 'clang') {
             fx.burst(n, new THREE.Vector3(0, 1, -0.5), { n: 16, speed: 3.5, size: 0.015, color: 0xffd36b, life: 0.5 });
           } else {
@@ -263,12 +263,12 @@ export async function createScene(canvas, opts = {}) {
         const k = ease((c.t - W - S) / B);
         hand = strike.clone().lerp(rest, k);
         headDir = toN.clone().lerp(fwd.clone().addScaledVector(up, 1).normalize(), k).normalize();
-      } else chop[seat] = null;
+      } else chop[player] = null;
     }
     h.position.copy(hand);
     h.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), headDir);
     // Turn the head's edge to face the cut.
-    h.rotateY(seat === 'A' ? -Math.PI / 2 : Math.PI / 2);
+    h.rotateY(player === 'A' ? -Math.PI / 2 : Math.PI / 2);
     return hand;
   }
 
@@ -287,7 +287,7 @@ export async function createScene(canvas, opts = {}) {
     // Tree visuals.
     tree.setNotch(view.notchFrac);
     tree.setCut(view.cutFrac);
-    tree.setLit(view.phase === 'notch' && view.litFace ? SEAT_COLOR[view.litFace] : null, 0.5 + 0.5 * Math.sin(time * 7));
+    tree.setLit(view.phase === 'notch' && view.litFace ? PLAYER_COLOR[view.litFace] : null, 0.5 + 0.5 * Math.sin(time * 7));
     tree.setGhost(view.aimDeg ?? view.lean * 25, view.aimGrade || 'wide', view.phase === 'saw' ? 1 : 0);
     tree.updateProps(dt);
     const thumps = tree.takeLandings();
@@ -358,11 +358,11 @@ export async function createScene(canvas, opts = {}) {
     saw.group.visible = true;
 
     // Geese.
-    for (const seat of /** @type {const} */ (['A', 'B'])) {
-      const g = geese[seat];
-      const ring = rings[seat];
-      const goal = bodyGoal(seat, view);
-      const b = body[seat];
+    for (const player of /** @type {const} */ (['A', 'B'])) {
+      const g = geese[player];
+      const ring = rings[player];
+      const goal = bodyGoal(player, view);
+      const b = body[player];
       const dist = b.pos.distanceTo(goal.pos);
       const walking = dist > 0.12 && view.phase !== 'saw';
       if (walking) {
@@ -374,10 +374,10 @@ export async function createScene(canvas, opts = {}) {
         b.yaw = dampAngle(b.yaw, goal.yaw, 8, dt);
       }
       ring.position.set(b.pos.x, 0.015, b.pos.z);
-      const litMine = view.phase === 'notch' && view.litFace === seat;
+      const litMine = view.phase === 'notch' && view.litFace === player;
       /** @type {THREE.MeshBasicMaterial} */ (ring.material).opacity = litMine ? 0.75 + 0.25 * Math.sin(time * 8) : 0.45;
       ring.scale.setScalar(litMine ? 1.15 : 1);
-      const h = hatchets[seat];
+      const h = hatchets[player];
       h.visible = view.phase === 'notch' && !!g && !walking;
       if (!g) continue;
       g.root.position.copy(b.pos);
@@ -394,7 +394,7 @@ export async function createScene(canvas, opts = {}) {
 
       // Body language: the stance follows the stroke (+pull = the handle
       // coming to you, the hips going back).
-      const pull = seat === 'A' ? view.s : -view.s;
+      const pull = player === 'A' ? view.s : -view.s;
       g.sway = 0;
       g.bob = 0;
 
@@ -403,20 +403,20 @@ export async function createScene(canvas, opts = {}) {
       let hands = {};
       const holdSaw = !walking && !celebrating && (view.phase === 'saw' || view.phase === 'idle' || view.phase === 'fall');
       if (holdSaw) {
-        const grip = saw.gripPoints(seat);
+        const grip = saw.gripPoints(player);
         // The camera-side hand on top. A's right hand and B's left hand face +z.
-        const camSide = seat === 'A' ? 'right' : 'left';
+        const camSide = player === 'A' ? 'right' : 'left';
         const far = camSide === 'right' ? 'left' : 'right';
         hands[camSide] = grip.top.clone().add(new THREE.Vector3(0, 0, 0.03));
         hands[far] = grip.low.clone().add(new THREE.Vector3(0, 0, -0.03));
         // Tantrum: the camera-side wing lets go and flaps, then grabs back on.
-        const fl = flail[seat];
+        const fl = flail[player];
         if (fl.t < fl.dur) {
           fl.t += dt;
           const sh = g.bones[camSide === 'right' ? 'RightArm' : 'LeftArm'].getWorldPosition(new THREE.Vector3());
           // One arc: thrown up and out (back, away from the partner), a fast
           // flutter at the top, then down onto the handle again.
-          const away = seat === 'A' ? -1 : 1; // away from the partner (x)
+          const away = player === 'A' ? -1 : 1; // away from the partner (x)
           const flutter = Math.sin(fl.t * 34) * Math.max(0, 1 - fl.t / fl.dur);
           const wing = sh.add(new THREE.Vector3(away * (0.33 + 0.03 * flutter), 0.1 + 0.07 * flutter, 0.16));
           const w = Math.min(1, fl.t / 0.07) * Math.min(1, (fl.dur - fl.t) / 0.25);
@@ -428,10 +428,10 @@ export async function createScene(canvas, opts = {}) {
         g.saw.shift = -pull * 0.5 * TRAVEL;
         g.saw.effort = THREE.MathUtils.damp(g.saw.effort, Math.min(1, Math.abs(view.e) * 1.2), 6, dtReal);
         g.saw.tug = view.e >= 0 ? 1 : -1;
-        g.saw.open = seat === 'A' ? -1 : 1;
+        g.saw.open = player === 'A' ? -1 : 1;
       } else if (view.phase === 'notch' && !walking) {
         g.saw.w = THREE.MathUtils.damp(g.saw.w, 0, 10, dtReal);
-        const hand = chopPose(seat, dt);
+        const hand = chopPose(player, dt);
         hands = { right: hand };
         g.ikWeight = THREE.MathUtils.damp(g.ikWeight, 1, 12, dtReal);
       } else {
@@ -505,24 +505,24 @@ export async function createScene(canvas, opts = {}) {
 
   /** @type {TimberScene} */
   const api = {
-    // Calls can overlap (the game sends the cast as seats change): queue
-    // them, and always build toward the newest cast, so a seat never ends up
+    // Calls can overlap (the game sends the cast as players change): queue
+    // them, and always build toward the newest cast, so a player never ends up
     // with two geese.
     setCast(cast) {
       wantedCast = { ...cast };
       nana.setOn(cast.A !== 'grandma' && cast.B !== 'grandma');
       castQueue = castQueue.then(async () => {
-        for (const seat of /** @type {const} */ (['A', 'B'])) {
-          const id = wantedCast[seat];
-          if (castIds[seat] === id && geese[seat]) continue;
+        for (const player of /** @type {const} */ (['A', 'B'])) {
+          const id = wantedCast[player];
+          if (castIds[player] === id && geese[player]) continue;
           const g = await loadGoose(id);
-          if (wantedCast[seat] !== id) continue; // changed again while loading
-          const old = geese[seat];
+          if (wantedCast[player] !== id) continue; // changed again while loading
+          const old = geese[player];
           if (old) scene.remove(old.root);
-          geese[seat] = g;
-          castIds[seat] = id;
-          g.root.position.copy(body[seat].pos);
-          g.root.rotation.y = body[seat].yaw;
+          geese[player] = g;
+          castIds[player] = id;
+          g.root.position.copy(body[player].pos);
+          g.root.rotation.y = body[player].yaw;
           scene.add(g.root);
         }
       }).catch((err) => console.error('setCast', err));
@@ -533,10 +533,10 @@ export async function createScene(canvas, opts = {}) {
       nana.reset();
       tree.build(def.kind, def.targetDeg);
       celebrating = false;
-      for (const seat of /** @type {const} */ (['A', 'B'])) chop[seat] = null;
+      for (const player of /** @type {const} */ (['A', 'B'])) chop[player] = null;
     },
     update,
-    hit(seat, kind) { chop[seat] = { t: 0, kind, struck: false }; },
+    hit(player, kind) { chop[player] = { t: 0, kind, struck: false }; },
     bite() {
       const ends = kerfEnds();
       fx.burst(ends[0], new THREE.Vector3(-1, -0.2, 0.3), { n: 7, speed: 1.3, size: 0.018, color: 0xf0d3a0, spread: 0.6, life: 1.0 });
@@ -566,14 +566,14 @@ export async function createScene(canvas, opts = {}) {
       later(0.04, () => tfx.curse(new THREE.Vector3(saw.group.position.x + dir * 0.3, CUT_Y + 0.72, tree.radius + 0.25), dir, small));
       // The blamed goose steams at the head once it has shaken it off.
       if (!small) later(0.85, () => {
-        for (const seat of blame ? [blame] : /** @type {const} */ (['A', 'B'])) {
-          const g = geese[seat];
+        for (const player of blame ? [blame] : /** @type {const} */ (['A', 'B'])) {
+          const g = geese[player];
           if (g?.bones.Head) tfx.jet(g.bones.Head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.12, 0)), new THREE.Vector3(0, 1, 0), { n: 4, speed: 0.9, size: 0.22, life: 0.8 });
         }
       });
       geeseTantrum({
         geese, cast: castIds, later,
-        flail(seat, sec) { flail[seat] = { t: 0, dur: sec }; },
+        flail(player, sec) { flail[player] = { t: 0, dur: sec }; },
         kickCamera(a) { camKick = Math.max(camKick, a); shake = Math.max(shake, 0.45 * a); },
       }, blame, kind, small);
     },
@@ -645,7 +645,7 @@ export async function createScene(canvas, opts = {}) {
  * @property {(cast: {A: CastId, B: CastId}) => Promise<void>} setCast
  * @property {(def: {kind: 'small'|'big', targetDeg: number}) => void} setTree
  * @property {(dtMs: number, view: SceneView) => void} update
- * @property {(seat: 'A'|'B', kind: 'tok'|'chip'|'clang') => void} hit
+ * @property {(player: 'A'|'B', kind: 'tok'|'chip'|'clang') => void} hit
  * @property {() => void} bite
  * @property {(blame: 'A'|'B'|null, kind?: 'push'|'tug') => void} tantrum
  * @property {() => void} chatter

@@ -2,7 +2,7 @@
 // ============================================================
 // motion — devicemotion capture on the phone (PLAN §6.1, §6.4)
 // ============================================================
-// Lessons carried over from Tandemonium's phone remote and the roulette:
+// Lessons carried over from Tandemonium's phone controller and the roulette:
 // - iOS needs DeviceMotionEvent.requestPermission() on a tap, over HTTPS;
 //   a denial sticks for the session.
 // - `acceleration` (gravity removed) is null without a gyroscope; those
